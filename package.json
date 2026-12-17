@@ -33,7 +33,7 @@
   "scripts": {
     "build": "tsc",
     "test": "vitest run",
-    "prepare": "npm run build",
+    "prepack": "npm run build",
     "prepublishOnly": "npm test",
     "docs:gen": "tsx scripts/gen-reference.ts",
     "docs:dev": "npm run docs:gen && vitepress dev docs",

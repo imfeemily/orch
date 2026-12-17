@@ -12,7 +12,11 @@
 ## ติดตั้ง
 
 ```bash
-npm install -g git+https://github.com/imfeemily/orch.git#v1.0.0
+git clone --depth 1 --branch v1.0.0 https://github.com/imfeemily/orch.git orch-1.0.0
+cd orch-1.0.0
+npm ci
+npm pack
+npm install -g ./claude-codex-orch-1.0.0.tgz
 orch init
 ```
 

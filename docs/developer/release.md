@@ -16,7 +16,7 @@ The package is published to npm as `claude-codex-orch`; the commands are `orch` 
 ## Publishing notes
 
 - npm requires two-factor authentication to publish. Log in with `npm login`, or use a granular access token set up for publishing, and enter the one-time password when asked.
-- The `prepare` script rebuilds `dist/` so the tarball is never stale; `prepublishOnly` runs the tests.
+- The `prepack` script rebuilds `dist/` so the tarball is never stale; `prepublishOnly` runs the tests.
 - The first publish of a name creates a `0.0.0-stage` placeholder on the Packages page; the real version appears after the publish completes.
 - Verify the release: `npm view claude-codex-orch version`, then `npm install -g claude-codex-orch && orch init && orch status` on another machine.
 
