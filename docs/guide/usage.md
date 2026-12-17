@@ -117,3 +117,13 @@ MCP supports background and requestId on orch_run plus orch_jobs and orch_inspec
 ## Guarded rollback
 
 From a clean Git root, `orch run --checkpoint "edit existing files"` starts a background job. Use `orch diff ID` or `orch rollback ID` to preview its forward patch, then `orch rollback ID --apply` to reverse it. Stop other editors first. The daemon compares HEAD and the patch hash at completion and again before reversal. New, staged, deleted, binary or subsequently edited files can prevent recovery. Ignored files are outside this protection. This is not a backup. Failover now includes observed status before and after the first attempt, with basic secret masking on generated context.
+
+## Approved workflows
+
+Run `orch workflow feature "add tests"` after saving this example in `$ORCH_HOME/workflows.json` with your exact trusted absolute directory. Each role receives the previous answer. Verification commands run in order without a shell, with a two-minute timeout each. A nonzero exit sends the last 6,000 characters back to the final role for a bounded repair. Only approve trusted projects and commands. An agent can change the scripts that checks execute.
+
+```json
+{"feature":{"cwd":"/absolute/project","steps":["architecture","developer"],"checks":[["npm","test"]],"repairs":1,"maxTokens":50000}}
+```
+
+The optional token threshold stops subsequent roles based on reported usage. It cannot cap a single call. Missing usage stops a budgeted workflow. A zero exit means the command succeeded, not necessarily that tests ran.

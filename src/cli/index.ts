@@ -140,6 +140,7 @@ async function main(): Promise<number> {
           type: "run",
           background: cmd.background,
           checkpoint: cmd.checkpoint,
+          workflow: cmd.workflow,
           requestId: cmd.requestId,
           parent: cmd.parent,
           prompt: cmd.prompt,

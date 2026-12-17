@@ -1,3 +1,4 @@
+import { runWorkflow } from "./workflows.js";
 import { baseline, seal, rollback } from "./checkpoint.js";
 import { Jobs } from "./jobs.js";
 import { WorkspaceQueue } from "./workspace-queue.js";
@@ -189,10 +190,16 @@ export async function startDaemon(opts: DaemonOptions): Promise<{ close(): Promi
           if (id) jobs().start(id);
           if (id && req.checkpoint === true) base = await baseline(req.cwd);
         }
-        if (autoOn || wantsRoles) {
+        if (autoOn || wantsRoles || req.workflow) {
           const readiness =
             deps.readiness ??
             createReadinessChecker({ config: deps.config, isCooling: (a) => deps.state.isCooling(a, (deps.now ?? Date.now)()) });
+          if (req.workflow) {
+            if (req.depth !== 0 || req.dryRun || hasSelector || req.only) throw new Error("Invalid workflow request");
+            await complete(await runWorkflow(dirname(sockPath), req.workflow, { ...execution, readiness },
+              req.cwd, req.prompt, signal, text => respond({ type: "progress", text })));
+            return;
+          }
           const result = await (autoOn ? runAuto : runRoles)(
             { ...execution, readiness },
             {

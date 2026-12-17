@@ -4,6 +4,7 @@ export type Request =
   | {
       type: "run";
       background?: boolean;
+      workflow?: string;
       checkpoint?: boolean;
       requestId?: string;
       parent?: string;

@@ -11,6 +11,7 @@ export type Command =
   | {
       name: "run";
       background?: boolean;
+      workflow?: string;
       checkpoint?: boolean;
       requestId?: string;
       parent?: string;
@@ -43,6 +44,10 @@ export function parseArgs(argv: string[]): Command {
   if (cmd === "diff" || cmd === "rollback") {
     if (!rest[0] || rest.length > 2 || (rest.length === 2 && (cmd !== "rollback" || !["--apply", "--dry-run"].includes(rest[1])))) throw new Error("Expected job ID and optional --apply");
     return { name: "rollback", id: rest[0], apply: rest[1] === "--apply" };
+  }
+  if (cmd === "workflow") {
+    if (!rest[0] || !rest.slice(1).join(" ").trim()) throw new Error("Expected workflow name and task");
+    return { name: "run", workflow: rest[0], prompt: rest.slice(1).join(" ") };
   }
   if (cmd === "jobs" && !rest.length) return { name: "jobs" };
   if (cmd === "logs" || cmd === "attach" || cmd === "cancel") {

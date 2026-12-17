@@ -407,3 +407,13 @@ it("persists detached attempts, deduplicates retries and continues a session aft
   expect(await call({ ...req, requestId: "next", parent: id, prompt: "more" })).toMatchObject({ jobs: [{ session: id }] });
   await expect.poll(() => prompts[1]).toContain("part1 part2");
 });
+
+it("checks approved workflow commands in the configured directory", async () => {
+  const s = setup(okRun);
+  const plan = { cwd: s.dir, steps: ["developer"], checks: [[process.execPath, "-e", "process.exit(0)"]] };
+  writeFileSync(join(s.dir, "workflows.json"), JSON.stringify({ feature: plan }));
+  closers.push((await startDaemon(s)).close);
+  const req = { type: "run" as const, workflow: "feature", prompt: "edit", cwd: s.dir, depth: 0 };
+  expect(await sendRequest(s.sockPath, req, () => {})).toMatchObject({ type: "result", result: { status: "ok", output: "verified\npart1 part2" } });
+  expect(await sendRequest(s.sockPath, { ...req, cwd: tmpdir() }, () => {})).toMatchObject({ type: "error" });
+});
