@@ -35,3 +35,5 @@ Shows cooldowns and the last jobs, with `(failover)` and the model when one was 
 - `orch daemon stop` during a running task can remove the next daemon's socket.
 - No overall timeout on the main task run.
 - No Windows support.
+
+An explicit Claude JSON error now counts as failure even when the CLI exits with code zero.

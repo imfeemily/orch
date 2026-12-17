@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { buildAgentArgs } from "./agent-args.js";
-import { classify, relevantText } from "./detector.js";
+import { providers, type AttemptEvent } from "./providers.js";
 import { buildHandoff } from "./handoff.js";
 import { parseAgentOutput } from "./output.js";
 import { parseResetTime } from "./reset.js";
@@ -15,6 +14,7 @@ export interface Deps {
   state: StateStore;
   run: RunFn;
   ledger?: Ledger;
+  onAttempt?: (event: AttemptEvent) => void;
   now?: () => number;
 }
 
@@ -61,6 +61,7 @@ async function requestSummary(
     cwd: req.cwd,
     depth: req.depth,
     timeoutMs: SUMMARY_TIMEOUT_MS,
+    signal: req.signal,
   });
   const text = parseAgentOutput(cfg.output, r.stdout).text.trim();
   return r.exitCode === 0 && text ? text : undefined;
@@ -180,26 +181,15 @@ export async function runTask(deps: Deps, req: TaskRequest): Promise<TaskResult>
     const startedAt = now();
     const contextArgs = contextName ? config.contexts[contextName]?.[agent] : undefined;
     const roleArgs = roleCfg?.agentArgs?.[agent] ?? (req.only && choice.write ? cfg.writeArgs : undefined);
-    const result = await run(cfg.command, buildAgentArgs(cfg, { ...choice, contextArgs, roleArgs }), prompt, {
-      cwd: req.cwd,
-      depth: req.depth,
-      // JSON agents print machine output; only plain-text agents are streamed live.
-      onChunk: cfg.output === "text" ? req.onChunk : undefined,
-      signal: req.signal,
-      ...(cfg.timeoutSec ? { timeoutMs: cfg.timeoutSec * 1000 } : {}),
-    });
-    const parsed = parseAgentOutput(cfg.output, result.stdout);
-    // CLIs such as codex echo the prompt; remove it so our own handoff wording
-    // ("hit a usage/rate limit") is never mistaken for a limit error.
-    const scrub = (s: string) => s.split(prompt).join("");
-    const judged = {
-      exitCode: result.exitCode,
-      stdout: scrub(parsed.errorText ?? parsed.text),
-      stderr: scrub(result.stderr),
-    };
-    const outcome = classify(judged, cfg.limitPatterns, cfg.authPatterns);
+    const attemptId = randomUUID();
+    deps.onAttempt?.({ type: "attempt.started", attemptId, agent });
+    const { result, parsed, outcome, detail } = await providers[agent].execute(
+      cfg, { ...choice, contextArgs, roleArgs }, prompt,
+      { cwd: req.cwd, depth: req.depth, onChunk: req.onChunk, signal: req.signal }, run,
+    );
+    deps.onAttempt?.({ type: "attempt.finished", attemptId, agent, outcome, durationMs: now() - startedAt });
     if (outcome === "limited") {
-      const until = parseResetTime(relevantText(judged), now()) ?? now() + cfg.defaultCooldownSec * 1000;
+      const until = parseResetTime(detail, now()) ?? now() + cfg.defaultCooldownSec * 1000;
       bestEffort(() => state.setCooldown(agent, until));
     }
     const model = agent === first ? routedModel : undefined;

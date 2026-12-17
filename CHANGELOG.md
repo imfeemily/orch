@@ -4,6 +4,7 @@ All notable changes are listed here. Add user-visible changes under **Unreleased
 
 ## Unreleased
 
+- Route CLI attempts through a provider registry and recognize Claude JSON errors on exit zero.
 - The daemon queues concurrent runs in the same checkout, including requests from subdirectories. Separate checkouts can still run concurrently.
 
 ## 0.4.0 (2026-10-18)

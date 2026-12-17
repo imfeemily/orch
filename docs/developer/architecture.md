@@ -85,3 +85,5 @@ Token units: `inputTokens` excludes cache reads (Claude's cache creation counts 
 ## Workspace queue
 
 Each daemon owns an in-memory FIFO keyed by the nearest ancestor containing a .git file or directory after resolving symlinks. The fallback is the canonical cwd. The queue covers the entire request including team steps and failover. A finally block releases the slot even on errors. Recursive requests bypass admission so the depth guard can reject them without waiting on the parent.
+
+The provider registry in `core/providers.ts` shares a CLI adapter across Claude and Codex, applying configured argument templates and output decoders. Each task attempt emits start and finish events with a unique ID.

@@ -35,3 +35,5 @@ orch status
 - `orch daemon stop` ระหว่างงานกำลังรัน อาจลบ socket ของ daemon ตัวใหม่
 - งานหลักยังไม่มี timeout รวม
 - ไม่รองรับ Windows
+
+เมื่อ Claude ตอบ JSON ว่าเกิดข้อผิดพลาด ระบบจะถือว่างานล้มเหลวแม้ CLI จะส่ง exit code 0
