@@ -7,6 +7,10 @@ export function renderArgs(args: string[], prompt: string): string[] {
 
 export const runCommand: RunFn = (command, args, prompt, opts) =>
   new Promise<RunResult>((resolve) => {
+    if (opts.signal?.aborted) {
+      resolve({ exitCode: null, stdout: "", stderr: "orch: aborted" });
+      return;
+    }
     let stdout = "";
     let stderr = "";
     let settled = false;
@@ -15,6 +19,7 @@ export const runCommand: RunFn = (command, args, prompt, opts) =>
     const finish = (r: RunResult) => {
       if (settled) return;
       settled = true;
+      opts.signal?.removeEventListener("abort", onAbort);
       if (timer) clearTimeout(timer);
       resolve(r);
     };

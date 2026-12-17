@@ -46,7 +46,7 @@ describe("mcp server", () => {
     closers.push(() => client.close());
 
     const tools = await client.listTools();
-    expect(tools.tools.map((t) => t.name).sort()).toEqual(["orch_inspect", "orch_jobs", "orch_run", "orch_status"]);
+    expect(tools.tools.map((t) => t.name).sort()).toEqual(["orch_cancel", "orch_inspect", "orch_jobs", "orch_resume", "orch_run", "orch_status"]);
     const prompts = await client.listPrompts();
     expect(prompts.prompts.map((p) => p.name).sort()).toEqual(["orch-explain", "orch-fix", "orch-review"]);
     const review = await client.getPrompt({ name: "orch-review", arguments: { task: "the new parser" } });
@@ -98,5 +98,14 @@ describe("mcp server", () => {
     expect(seq.isError).toBeFalsy();
     expect(seq.content[0].text).toContain("roles=reviewer:ok,security:ok");
     expect(res.content[0].text).not.toContain("input_tokens");
+    const saved = await client.callTool({ name: "orch_run", arguments: { prompt: "new", cwd: home, background: true } });
+    const id = (saved.content as Array<{text: string}>)[0].text;
+    await expect.poll(async () => {
+      const info = await client.callTool({ name: "orch_inspect", arguments: { id } });
+      return JSON.stringify(info.content);
+    }).toContain("mcp-ok");
+    const resumed = await client.callTool({ name: "orch_resume", arguments: { id, cwd: home, prompt: "next" } });
+    expect(resumed.isError).toBeFalsy();
+    expect((resumed.content as Array<{text:string}>)[0].text).not.toBe(id);
   }, 20_000);
 });

@@ -57,7 +57,7 @@ command = "orch-mcp"
 tool_timeout_sec = 1800   # Codex's default tool timeout is short; real tasks take minutes
 ```
 
-Tools exposed: `orch_run({ prompt, cwd? })` and `orch_status()`.
+Tools include `orch_run`, `orch_status`, `orch_jobs`, `orch_inspect`, `orch_resume` and `orch_cancel`.
 
 ## How it works
 
@@ -156,3 +156,17 @@ rm -rf ~/.orch            # also remove the [mcp_servers.orch] block from ~/.cod
 - `orch daemon stop` during a running task can remove the next daemon's socket.
 - No overall timeout on the main task run.
 - No Windows support.
+
+## Background jobs
+
+Use Node 22.13+ for SQLite features. Stop the old daemon before upgrading. Keep secrets out of background prompts and outputs because they persist under ORCH_HOME. Use only with trusted local clients.
+
+```bash
+orch run --background --request-id issue-42 "Review the parser"
+orch jobs
+orch attach JOB_ID
+orch continue JOB_ID "Add regression tests"
+orch ui
+```
+
+See [usage](docs/guide/usage.md) for migration, adaptive routing, guarded rollback and verification workflows. [ภาษาไทย](docs/th/guide/usage.md)

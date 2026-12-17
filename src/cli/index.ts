@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-import { dashboard } from "./dashboard.js";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -123,6 +122,7 @@ async function main(): Promise<number> {
         return reply.jobs;
       };
       await list();
+      const { dashboard } = await import("./dashboard.js");
       const app = await dashboard(list);
       console.log(app.url);
       await new Promise<void>(resolve => app.server.once("close", resolve));

@@ -16,12 +16,28 @@ const text = (t: string, isError = false) => ({
   ...(isError ? { isError: true } : {}),
 });
 
-async function readJobs(id?: string) {
+async function readJobs(id?: string, cancel = false) {
+  if (Number(process.env.ORCH_DEPTH) >= 1) return text("Nested job access refused", true);
   await connectOrStart(sock);
-  const reply = await sendRequest(sock, id ? { type: "inspect", id } : { type: "jobs" }, () => {});
+  const reply = await sendRequest(sock, id ? { type: cancel ? "cancel" : "inspect", id } : { type: "jobs" }, () => {});
   if (reply.type !== "jobs") return text(reply.type === "error" ? reply.message : "Restart the daemon", true);
   return text(JSON.stringify(reply.jobs));
 }
+
+server.tool("orch_cancel", "Cancel one background job after the user confirms.", {
+  id: z.string().uuid(), confirm: z.literal(true),
+}, ({ id }) => readJobs(id, true));
+
+server.tool("orch_resume", "Start a new background turn from a finished job in the same directory.", {
+  id: z.string().uuid(), prompt: z.string().min(1), cwd: z.string().min(1), requestId: z.string().optional(),
+}, async ({ id, prompt, cwd, requestId }) => {
+  await connectOrStart(sock);
+  const reply = await sendRequest(sock, {
+    type: "run", depth: Number(process.env.ORCH_DEPTH) || 0, background: true, parent: id, prompt,
+    cwd: resolve(cwd), requestId,
+  }, () => {});
+  return reply.type === "jobs" ? text(reply.jobs[0].id) : text(reply.type === "error" ? reply.message : "Restart daemon", true);
+});
 
 server.tool("orch_jobs", "List recent background jobs.", {}, () => readJobs());
 server.tool("orch_inspect", "Read a background job, including its prompt and output.", { id: z.string().min(1) }, ({ id }) => readJobs(id));

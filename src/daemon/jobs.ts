@@ -17,7 +17,7 @@ export interface Job {
   cwd: string;
   prompt?: string;
   output?: string;
-  events?: AttemptEvent[];
+  events?: (AttemptEvent & {at?: number})[];
   routing?: string;
   agent?: string;
   parent?: string;
@@ -83,7 +83,9 @@ export class Jobs {
   }
 
   list(): Job[] {
-    return this.db.prepare("SELECT id, session, parent, created, cwd, status, agent FROM jobs ORDER BY rowid DESC LIMIT 100").all() as unknown as Job[];
+    const rows = this.db.prepare("SELECT id, session, parent, created, cwd, status, agent FROM jobs ORDER BY rowid DESC LIMIT 100").all() as unknown as Job[];
+    const events = this.db.prepare("SELECT data FROM events WHERE job=? ORDER BY rowid");
+    return rows.map(row => ({ ...row, events: events.all(row.id).map(e => JSON.parse(String(e.data))) }));
   }
 
   read(id: string): Job {

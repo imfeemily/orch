@@ -39,3 +39,7 @@ Shows cooldowns and the last jobs, with `(failover)` and the model when one was 
 An explicit Claude JSON error now counts as failure even when the CLI exits with code zero.
 
 `No such built-in module: node:sqlite` — Node.js 22.13+ required for background jobs. Restart with `orch daemon stop`.
+
+## Background history
+
+For “Request ID already used for different input”, inspect the original job before assigning a new key. For “Daemon is draining active jobs”, wait for shutdown or cancel the relevant background job. If interrupted, inspect Git and check for surviving processes before resuming. Native continuation requires a saved provider UUID and standard arguments. Omit --native to use bounded text history. If a checkpoint cannot be reversed, inspect the files manually and preserve external edits. Migration requires idle workers and a fresh legacy-backup directory. Never overwrite an earlier backup.

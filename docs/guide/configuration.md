@@ -177,3 +177,7 @@ Keys of `auto`: `enabled`, `maxRoles`, `keywords`.
 - `ORCH_HOME`: state directory (default `~/.orch`).
 - `ORCH_CONFIG`: path of the config file (default `$ORCH_HOME/config.yaml`).
 - `ORCH_DEPTH`: set by orch on the agents it starts. A value of 1 or more makes `orch` refuse to run, which stops an agent from calling orch recursively. Do not set it yourself.
+
+## Workflow approvals
+
+The separate workflows.json file under ORCH_HOME maps names to an exact absolute `cwd`, ordered role names in `steps`, command argument arrays in `checks`, and optional `repairs` (0–3) and `maxTokens` (positive integer). See [usage](./usage.md). Keep this file outside repositories and writable only by you. Only approve trusted checks. Project files can affect command execution.

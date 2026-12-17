@@ -14,7 +14,11 @@ export async function dashboard(list: () => Promise<Job[]>) {
     if (req.url === path) return res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" }).end(page);
     if (req.url !== path + "jobs") return res.writeHead(404).end();
     try {
-      const rows = (await list()).map(({ id, status, agent, created }) => ({ id, status, agent, created }));
+      const rows = (await list()).map(({ id, status, agent, created, events }) => ({
+        id, status, agent, created,
+        events: events?.map(({ type, agent, at, outcome, tokens, durationMs }) =>
+          ({ type, agent, at, outcome, tokens, durationMs })),
+      }));
       res.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify(rows));
     } catch {
       res.writeHead(503).end();
@@ -55,6 +59,8 @@ th{font-weight:550;border-color:#a4aea8}
 td:nth-child(2){font:14px monospace;overflow-wrap:anywhere}
 span{background:#edf0ef;padding:3px 10px;border-radius:20px;font-size:13px;font-weight:550}
 .ok{background:#ddf7e4;color:#12602c}.running{background:#e0efff;color:#174881}.failed,.interrupted{background:#fde3de;color:#953126}
+summary{cursor:pointer;color:#235b41}
+details div{font:12px system-ui;margin:6px 0;color:#48554e}
 p{color:#626b65;font-size:13px}
 @media(max-width:720px){body{padding:0}main{padding:18px 12px}section div{padding:6px;font-size:12px}b{font-size:23px}td,th{padding:9px 3px;font-size:12px}td:nth-child(2){font-size:11px}span{padding:3px 5px;font-size:11px}h1{font-size:26px}}
 </style>
@@ -62,10 +68,11 @@ p{color:#626b65;font-size:13px}
 <h1>Background jobs</h1>
 <section><div>Total<b>–</b></div><div>Running<b>–</b></div><div>Completed<b>–</b></div><div>Failed<b>–</b></div></section>
 <form><input type="search" placeholder="Search by job ID or agent" aria-label="Search jobs"><select aria-label="Status"><option value="">All statuses</option></select></form>
-<table><thead><tr><th>Status</th><th>Job ID</th><th>Agent</th><th>Created</th></tr></thead><tbody></tbody></table><p></p></main>
+<table><thead><tr><th>Status</th><th>Job ID</th><th>Agent</th><th>Created</th></tr></thead><tbody></tbody></table><p></p><footer></footer></main>
 <script>
 const $=s=>document.querySelector(s), search=$('input'), filter=$('select'), body=$('tbody');
 let rows=[];
+const expanded=new Set();
 $('form').onsubmit=e=>e.preventDefault();
 function render(){
   body.replaceChildren();
@@ -76,7 +83,20 @@ function render(){
     pill.textContent=j.status==='ok'?'completed':j.status;
     pill.className=j.status;
     row.insertCell().append(pill);
-    for(const value of [j.id,j.agent||'–',new Date(j.created).toLocaleString()]) row.insertCell().textContent=value;
+    const details=document.createElement('details'), summary=document.createElement('summary');
+    summary.textContent=j.id;
+    details.append(summary);
+    details.open=expanded.has(j.id);
+    details.ontoggle=()=>{if(details.isConnected)details.open?expanded.add(j.id):expanded.delete(j.id)};
+    row.insertCell().append(details);
+    for(const e of j.events||[]){
+      const line=document.createElement('div');
+      line.textContent=[new Date(e.at).toLocaleTimeString(),e.agent,e.outcome||e.type,
+        e.durationMs!=null?e.durationMs+' ms':'', e.tokens!=null?e.tokens+' tokens':''].filter(Boolean).join(' · ');
+      details.append(line);
+    }
+    if(!j.events?.length)details.append('No attempts yet');
+    for(const value of [j.agent||'–',new Date(j.created).toLocaleString()]) row.insertCell().textContent=value;
   }
   $('p').textContent=rows.length?filtered.length+' of '+rows.length+' recent jobs · Refreshes every 3 seconds':'No saved jobs yet. Start a task with orch run --background.';
 }
@@ -88,6 +108,8 @@ async function refresh(){
     rows=await response.json();
     for(const {status} of rows)if(!Array.from(filter.options).some(o=>o.value===status))filter.add(new Option(status==='ok'?'completed':status,status));
     document.querySelectorAll('b').forEach((b,i)=>b.textContent=rows.filter(j=>!i||j.status===['','running','ok','failed'][i]).length);
+    const usage=rows.flatMap(j=>j.events||[]).filter(e=>e.tokens!=null);
+    $('footer').textContent=usage.length?['claude','codex'].map(name=>name+' · '+usage.filter(e=>e.agent===name).reduce((n,e)=>n+e.tokens,0).toLocaleString()+' reported tokens').join('     /     '):'';
     $('small').className='';$('small').textContent='Local daemon';render();
   }catch{$('small').className='off';$('small').textContent='Disconnected'}
   setTimeout(refresh,3000);

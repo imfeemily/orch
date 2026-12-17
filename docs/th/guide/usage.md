@@ -142,3 +142,5 @@ MCP รองรับ background และ requestId ใน orch_run รวม�
 ## อัปเกรดจาก 0.4
 
 รองานเดิมจบแล้วสั่ง `orch daemon stop` ก่อนเปลี่ยนเวอร์ชัน ใช้ Node 22.13 ขึ้นไปและ ORCH_HOME เดิม ขณะไม่มีงานรันสามารถใช้ `orch migrate` เพื่อสำรอง state.json และ usage.jsonl ใน legacy-backup และเก็บข้อมูลในตาราง legacy ของ SQLite ครั้งเดียว ไฟล์เดิมยังใช้ดูสถานะและสถิติ ข้อมูลเก่าแยกจากงานเบื้องหลังและไม่ได้ปิดบังข้อความลับ ให้สำรองทั้งสามไฟล์ก่อนย้อนเวอร์ชัน
+
+กด ID งานในหน้าติดตามเพื่อดูแต่ละ attempt เวลาและ token ที่รายงาน MCP รองรับ `orch_resume` พร้อม id, cwd และ prompt และ `orch_cancel` พร้อม id และ confirm=true เมื่อยืนยัน

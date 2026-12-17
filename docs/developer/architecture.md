@@ -89,3 +89,13 @@ Each daemon owns an in-memory FIFO keyed by the nearest ancestor containing a .g
 The provider registry in `core/providers.ts` shares a CLI adapter across Claude and Codex, applying configured argument templates and output decoders. Each task attempt emits start and finish events with a unique ID.
 
 Background requests use daemon/jobs.ts. The daemon records a unique receipt before execution, tracks attempts in SQLite and owns the abort controller. The next opening of the database marks abandoned requests interrupted. Foreground state.json and usage.jsonl are unchanged. SQLite loads lazily.
+
+## Persisted execution and safety
+
+The socket accepts jobs, inspect, cancel, migrate and rollback alongside run, status and shutdown. Durable runs return a receipt before the queue admits them. Duplicate keys use a digest of the request. Only the owner of the daemon socket opens the store. Shutdown refuses new work and waits for admitted work before closing the socket. External processes can outlive a crash.
+
+An adaptive run changes only the default provider for its request. The router still checks rules and cooldowns. Session context carries up to four bounded turns. Native mode uses an exact provider UUID for standard CLI templates. The handoff includes observed pre-attempt status and current status. Neither observation attributes edits to an author.
+
+The checkpoint stores HEAD and a hash of the final tracked text patch. The restore command regenerates the patch under the daemon queue and checks the hash before invoking git apply in reverse. This cannot exclude external file writers.
+
+Workflow definitions come from the daemon home and require an approved canonical directory. The queue covers every sequential step and verification attempt. Reported token thresholds apply between roles. The dashboard reads the latest 100 job summaries and displays only IDs, creation times, statuses and selected attempt metadata.

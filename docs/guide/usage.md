@@ -141,3 +141,5 @@ With the standard CLI arguments, `orch continue ID --native "task"` can reuse th
 ## Upgrade from 0.4
 
 Let existing jobs finish and run `orch daemon stop` before changing versions. Use Node 22.13 or newer for persistent features. Keep the original ORCH_HOME. With no jobs running, optional `orch migrate` makes a private legacy-backup directory and archives state.json and usage.jsonl records in the SQLite legacy table once. The original files remain active for status and usage. The archive is separate from background history and includes unmasked legacy data. Preserve all three files before downgrading.
+
+Expand a job ID in the monitor to follow attempts, duration and reported tokens. MCP supports `orch_resume` with id, cwd and prompt, and `orch_cancel` with id and explicit confirm=true.
