@@ -10,6 +10,9 @@ function agentOf(v: string | undefined): AgentName {
 export type Command =
   | {
       name: "run";
+      background?: boolean;
+      requestId?: string;
+      parent?: string;
       prompt: string;
       cwd?: string;
       context?: string;
@@ -25,6 +28,8 @@ export type Command =
     }
   | { name: "explain"; prompt: string; only?: AgentName }
   | { name: "mcp-config"; client: McpClient; write: boolean; cwd?: string }
+  | { name: "jobs" }
+  | { name: "logs" | "attach" | "cancel"; id: string }
   | { name: "status" }
   | { name: "init" }
   | { name: "usage"; since: string; by: "agent" | "model" | "context" | "role" }
@@ -33,7 +38,17 @@ export type Command =
 
 export function parseArgs(argv: string[]): Command {
   const [cmd, ...rest] = argv;
-  if (cmd === "run") {
+  if (cmd === "jobs" && !rest.length) return { name: "jobs" };
+  if (cmd === "logs" || cmd === "attach" || cmd === "cancel") {
+    if (rest.length !== 1) throw new Error("Expected one job ID");
+    return { name: cmd, id: rest[0] };
+  }
+  if (cmd === "run" || cmd === "continue" || cmd === "resume") {
+    const parent = cmd === "run" ? undefined : rest.shift();
+    if (cmd !== "run" && !parent) throw new Error("Missing parent job ID");
+    if (cmd === "resume" && !rest.length) rest.push("Check the working tree and continue the unfinished task.");
+    let background = !!parent;
+    let requestId: string | undefined;
     let cwd: string | undefined;
     let context: string | undefined;
     let role: string | undefined;
@@ -90,6 +105,12 @@ export function parseArgs(argv: string[]): Command {
         only = agentOf(rest[++i]);
         continue;
       }
+      if (rest[i] === "--background") { background = true; continue; }
+      if (rest[i] === "--request-id") {
+        requestId = rest[++i];
+        if (!requestId) throw new Error("Missing request ID");
+        continue;
+      }
       if (rest[i] === "--dry-run") { dryRun = true; continue; }
       if (rest[i] === "--require-codex") { requireCodex = true; continue; }
       if (rest[i] === "--keep-going") { keepGoing = true; continue; }
@@ -98,11 +119,14 @@ export function parseArgs(argv: string[]): Command {
     }
     const prompt = words.join(" ").trim();
     if (!prompt) throw new Error("usage: orch run [--cwd DIR] <prompt>");
+    if (requestId && !background) throw new Error("--request-id requires --background");
+    if (background && dryRun) throw new Error("--background cannot use --dry-run");
     const chosen = [role !== undefined && "--role", roles !== undefined && "--roles", team !== undefined && "--team"].filter(Boolean);
     if (chosen.length > 1) throw new Error(`choose only one of ${chosen.join(" and ")}`);
     if (auto === true && chosen.length > 0) throw new Error(`choose only one of --auto and ${chosen.join(" and ")}`);
     if (only && (chosen.length > 0 || auto === true)) throw new Error(`--only cannot be combined with ${chosen.length > 0 ? chosen.join(" or ") : "--auto"}`);
     return {
+      ...(background ? { background, requestId, parent } : {}),
       name: "run", prompt, cwd, context, role, roles, team,
       ...(dryRun ? { dryRun } : {}), ...(requireCodex ? { requireCodex } : {}), ...(keepGoing ? { keepGoing } : {}),
       ...(auto !== undefined ? { auto } : {}),

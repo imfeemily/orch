@@ -4,6 +4,7 @@ All notable changes are listed here. Add user-visible changes under **Unreleased
 
 ## Unreleased
 
+- Add opt-in SQLite background jobs, request deduplication, bounded session continuation, cancellation, attempt history and MCP inspection.
 - Route CLI attempts through a provider registry and recognize Claude JSON errors on exit zero.
 - The daemon queues concurrent runs in the same checkout, including requests from subdirectories. Separate checkouts can still run concurrently.
 

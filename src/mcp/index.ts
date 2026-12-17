@@ -16,10 +16,22 @@ const text = (t: string, isError = false) => ({
   ...(isError ? { isError: true } : {}),
 });
 
+async function readJobs(id?: string) {
+  await connectOrStart(sock);
+  const reply = await sendRequest(sock, id ? { type: "inspect", id } : { type: "jobs" }, () => {});
+  if (reply.type !== "jobs") return text(reply.type === "error" ? reply.message : "Restart the daemon", true);
+  return text(JSON.stringify(reply.jobs));
+}
+
+server.tool("orch_jobs", "List recent background jobs.", {}, () => readJobs());
+server.tool("orch_inspect", "Read a background job, including its prompt and output.", { id: z.string().min(1) }, ({ id }) => readJobs(id));
+
 server.tool(
   "orch_run",
   "Run a coding task via orch. Routes to Claude Code or Codex and fails over to the other on rate limit or failure. Optionally run it through roles (role, roles, team) or let orch pick roles from the prompt (auto); dryRun shows the plan without running anything.",
   {
+    background: z.boolean().optional().describe("Persist the prompt and answer locally and return a job ID."),
+    requestId: z.string().optional().describe("Retry key for a background job."),
     prompt: z.string().describe("The task for the agent."),
     cwd: z.string().optional().describe("Working directory for the task. Defaults to the server's directory."),
     context: z.string().optional().describe("Name of a context preset from the config (for example lean) that trims what the agent loads."),
@@ -33,14 +45,15 @@ server.tool(
     sequential: z.boolean().optional().describe("Run one role at a time even when read-only roles could overlap."),
     only: z.enum(["claude", "codex"]).optional().describe("Use only this agent, with a model and effort chosen by the task's size (small, medium or large) and no failover to the other agent. Cannot be combined with roles, team, auto or dryRun."),
   },
-  async ({ prompt, cwd, context, role, roles, team, dryRun, requireCodex, keepGoing, auto, sequential, only }) => {
+  async ({ background, requestId, prompt, cwd, context, role, roles, team, dryRun, requireCodex, keepGoing, auto, sequential, only }) => {
     await connectOrStart(sock);
     const depth = Number(process.env.ORCH_DEPTH ?? 0) || 0;
     const final = await sendRequest(
       sock,
-      { type: "run", prompt, cwd: resolve(cwd ?? process.cwd()), depth, context, role, roles, team, dryRun, requireCodex, keepGoing, auto, sequential, only },
+      { type: "run", background, requestId, prompt, cwd: resolve(cwd ?? process.cwd()), depth, context, role, roles, team, dryRun, requireCodex, keepGoing, auto, sequential, only },
       () => {},
     );
+    if (final.type === "jobs") return text(final.jobs[0].id);
     if (final.type === "error") return text(final.message, true);
     if (final.type !== "result") return text("unexpected reply from daemon", true);
     const r = final.result;

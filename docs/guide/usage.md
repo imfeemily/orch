@@ -105,3 +105,11 @@ Cancelling a call stops the running agent.
 One daemon runs one request at a time per Git checkout, in arrival order. A CLI run in the repository root and an MCP run in a subdirectory share a queue. Separate checkouts can run concurrently. Outside Git, the queue uses the resolved working directory.
 
 Keep the client connected while waiting. Disconnecting cancels a queued run. Status and dry runs bypass the queue. Separate read-only requests also queue, while parallel roles within one team retain their existing behavior. Other daemons and external editors can still change files.
+
+## Durable jobs (Node 22.13+)
+
+Restart the daemon after upgrading. Run `orch run --background --request-id ticket-42 "review this change"` to get a job ID. Retry the same request with the same optional key to retrieve that ID. A changed request needs another key. Use `orch jobs` for the latest 100 jobs, `orch logs ID` for saved events and output, `orch attach ID` to follow, and `orch cancel ID` to stop. Disconnecting leaves a background job running.
+
+From the same directory, `orch continue ID "add tests"` or `orch resume ID` starts a new background turn with up to four prior prompt and answer excerpts. Specify agent and role options again. Check the files first after a crash. Unfinished work becomes interrupted and is never automatically retried. Stopping the daemon gracefully waits for background tasks.
+
+MCP supports background and requestId on orch_run plus orch_jobs and orch_inspect. All clients using the same daemon can read saved jobs. Background mode keeps prompts, answers and attempt metadata in orch.db under ORCH_HOME indefinitely. Pattern masking is incomplete. Keep secrets out of prompts and output. Foreground state and usage files remain separate.

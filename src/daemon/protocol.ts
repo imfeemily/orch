@@ -3,6 +3,9 @@ import type { AgentName, JobEntry, TaskResult } from "../core/types.js";
 export type Request =
   | {
       type: "run";
+      background?: boolean;
+      requestId?: string;
+      parent?: string;
       prompt: string;
       cwd: string;
       depth: number;
@@ -17,10 +20,13 @@ export type Request =
       sequential?: boolean;
       only?: AgentName;
     }
+  | { type: "jobs" }
+  | { type: "inspect" | "cancel"; id: string }
   | { type: "status" }
   | { type: "shutdown" };
 
 export type Message =
+  | { type: "jobs"; jobs: import("./jobs.js").Job[] }
   | { type: "chunk"; text: string }
   | { type: "progress"; text: string }
   | { type: "result"; result: TaskResult }

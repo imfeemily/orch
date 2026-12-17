@@ -1,7 +1,8 @@
+import { Jobs } from "./jobs.js";
 import { WorkspaceQueue } from "./workspace-queue.js";
 import { chmodSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, statSync, unlinkSync, writeSync } from "node:fs";
 import net from "node:net";
-import { dirname, isAbsolute } from "node:path";
+import { dirname, isAbsolute, join } from "node:path";
 import { type Deps, runTask } from "../core/orchestrator.js";
 import { type ReadinessChecker, createReadinessChecker } from "../core/readiness.js";
 import { runAuto, runRoles } from "../core/team.js";
@@ -93,6 +94,9 @@ export async function startDaemon(opts: DaemonOptions): Promise<{ close(): Promi
     unlinkSync(sockPath); // stale socket from a crashed daemon
   }
 
+  let store: Jobs | undefined;
+  const jobs = () => store ??= new Jobs(join(dirname(sockPath), "orch.db"));
+  const pending = new Set<Promise<void>>();
   const workspaces = new WorkspaceQueue();
   const handle = async (socket: net.Socket, line: string, signal: AbortSignal) => {
     const send = (m: Message) => {
@@ -105,7 +109,11 @@ export async function startDaemon(opts: DaemonOptions): Promise<{ close(): Promi
       send({ type: "error", message: "invalid JSON" });
       return;
     }
-    if (req.type === "status") {
+    if (!req || typeof req !== "object") return send({ type: "error", message: "invalid request" });
+    if (req.type === "jobs" || req.type === "inspect" || req.type === "cancel") {
+      const rows = req.type === "jobs" ? jobs().list() : [req.type === "cancel" ? jobs().cancel(req.id) : jobs().read(req.id)];
+      send({ type: "jobs", jobs: rows });
+    } else if (req.type === "status") {
       const s = deps.state.snapshot();
       send({ type: "status", cooldowns: s.cooldowns, jobs: s.jobs });
     } else if (req.type === "shutdown") {
@@ -120,6 +128,9 @@ export async function startDaemon(opts: DaemonOptions): Promise<{ close(): Promi
         send({ type: "error", message: `cwd must be an existing absolute directory: ${req.cwd}` });
         return;
       }
+      if ((req.requestId !== undefined || req.parent !== undefined) && req.background !== true) {
+        throw new Error("Request IDs and continuations require background mode");
+      }
       const hasSelector = req.role !== undefined || req.roles !== undefined || req.team !== undefined;
       if (req.only !== undefined && (hasSelector || req.auto === true || req.dryRun === true || req.requireCodex === true || req.keepGoing === true || req.sequential === true)) {
         send({ type: "error", message: "only cannot be combined with roles, auto, dry-run or the team flags" });
@@ -127,19 +138,39 @@ export async function startDaemon(opts: DaemonOptions): Promise<{ close(): Promi
       }
       const autoOn = req.only === undefined && (req.auto === true || (req.auto !== false && deps.config.auto.enabled && !hasSelector));
       const wantsRoles = hasSelector || req.dryRun === true || req.requireCodex === true || req.keepGoing === true || req.sequential === true;
+      let id: string | undefined;
+      let execution = deps;
+      if (req.background === true) {
+        const journal = jobs();
+        const { job, controller } = journal.submit(req);
+        send({ type: "jobs", jobs: [job] });
+        if (!controller) return;
+        id = job.id;
+        signal = controller.signal;
+        execution = { ...deps, onAttempt: event => journal.event(job.id, event) };
+      }
+      const respond = (message: Message) => {
+        if (!id) return send(message);
+        if (message.type === "result") jobs().finish(id, message.result);
+        if (message.type === "error") jobs().finish(id, undefined, message.message);
+      };
       let release: (() => void) | undefined;
       try {
         // Nested requests must reach the recursion guard without waiting for their parent.
         if ((Number(req.depth) || 0) < 1 && req.dryRun !== true) {
           release = await workspaces.acquire(req.cwd);
-          if (signal.aborted) return;
+          if (signal.aborted) {
+            if (id) jobs().finish(id);
+            return;
+          }
+          if (id) jobs().start(id);
         }
         if (autoOn || wantsRoles) {
           const readiness =
             deps.readiness ??
             createReadinessChecker({ config: deps.config, isCooling: (a) => deps.state.isCooling(a, (deps.now ?? Date.now)()) });
           const result = await (autoOn ? runAuto : runRoles)(
-            { ...deps, readiness },
+            { ...execution, readiness },
             {
               task: req.prompt,
               cwd: req.cwd,
@@ -154,25 +185,25 @@ export async function startDaemon(opts: DaemonOptions): Promise<{ close(): Promi
               auto: req.auto === true,
               sequential: req.sequential === true,
               signal,
-              onChunk: (text) => send({ type: "chunk", text }),
-              onProgress: (text) => send({ type: "progress", text }),
+              onChunk: (text) => respond({ type: "chunk", text }),
+              onProgress: (text) => respond({ type: "progress", text }),
             },
           );
-          send({ type: "result", result });
+          respond({ type: "result", result });
           return;
         }
-        const result = await runTask(deps, {
+        const result = await runTask(execution, {
           prompt: req.prompt,
           cwd: req.cwd,
           depth: Number(req.depth) || 0,
           context: typeof req.context === "string" ? req.context : undefined,
           ...(req.only !== undefined ? { only: req.only } : {}),
           signal,
-          onChunk: (text) => send({ type: "chunk", text }),
+          onChunk: (text) => respond({ type: "chunk", text }),
         });
-        send({ type: "result", result });
+        respond({ type: "result", result });
       } catch (e) {
-        send({ type: "error", message: e instanceof Error ? e.message : String(e) });
+        respond({ type: "error", message: e instanceof Error ? e.message : String(e) });
       } finally {
         release?.();
       }
@@ -192,7 +223,12 @@ export async function startDaemon(opts: DaemonOptions): Promise<{ close(): Promi
       while ((i = buf.indexOf("\n")) >= 0) {
         const line = buf.slice(0, i);
         buf = buf.slice(i + 1);
-        if (line.trim()) void handle(socket, line, ac.signal);
+        if (!line.trim()) continue;
+        const task = handle(socket, line, ac.signal).catch((error) => {
+          if (!socket.destroyed) socket.write(JSON.stringify({ type: "error", message: String(error) }) + "\n");
+        });
+        pending.add(task);
+        void task.then(() => pending.delete(task));
       }
     });
     socket.on("error", () => {});
@@ -214,7 +250,9 @@ export async function startDaemon(opts: DaemonOptions): Promise<{ close(): Promi
   return {
     close: () =>
       new Promise<void>((resolve) => {
-        server.close(() => {
+        server.close(async () => {
+          await Promise.all(pending);
+          store?.close();
           try {
             // only remove the socket if it is still ours: a newer daemon may have replaced it
             if (socketId(sockPath) === ours) unlinkSync(sockPath);

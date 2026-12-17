@@ -379,3 +379,31 @@ it("skips disconnected waiters and lets the next client run", async () => {
   await sendRequest(s.sockPath, request("last"), () => {});
   expect(calls).toEqual(["first", "last"]);
 });
+
+it("persists detached attempts, deduplicates retries and continues a session after restart", async () => {
+  const prompts: string[] = [];
+  const s = setup(async (...args) => {
+    prompts.push(args[2]);
+    return okRun(...args);
+  });
+  const daemon = await startDaemon(s);
+  const call = (req: Parameters<typeof sendRequest>[1]) => sendRequest(s.sockPath, req, () => {});
+  const req = { type: "run", prompt: "hello", cwd: s.dir, depth: 0, background: true, requestId: "abc" } as const;
+  const first = await call(req);
+  if (first.type !== "jobs") {
+    await daemon.close();
+    throw new Error("expected job receipt");
+  }
+  const id = first.jobs[0].id;
+  const inspect = () => call({ type: "inspect", id });
+  await expect.poll(inspect).toMatchObject({ jobs: [{ status: "ok", events: [
+    { type: "attempt.started" }, { type: "attempt.finished" },
+  ] }] });
+  await daemon.close();
+  closers.push((await startDaemon(s)).close);
+  expect(await call(req)).toMatchObject({ jobs: [{ id }] });
+  expect(await call({ ...req, prompt: "different" })).toMatchObject({ type: "error" });
+  expect(prompts).toEqual(["hello"]);
+  expect(await call({ ...req, requestId: "next", parent: id, prompt: "more" })).toMatchObject({ jobs: [{ session: id }] });
+  await expect.poll(() => prompts[1]).toContain("part1 part2");
+});

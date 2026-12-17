@@ -46,7 +46,7 @@ describe("mcp server", () => {
     closers.push(() => client.close());
 
     const tools = await client.listTools();
-    expect(tools.tools.map((t) => t.name).sort()).toEqual(["orch_run", "orch_status"]);
+    expect(tools.tools.map((t) => t.name).sort()).toEqual(["orch_inspect", "orch_jobs", "orch_run", "orch_status"]);
     const prompts = await client.listPrompts();
     expect(prompts.prompts.map((p) => p.name).sort()).toEqual(["orch-explain", "orch-fix", "orch-review"]);
     const review = await client.getPrompt({ name: "orch-review", arguments: { task: "the new parser" } });

@@ -99,6 +99,30 @@ async function main(): Promise<number> {
       return 0;
     }
 
+    case "jobs":
+    case "cancel":
+    case "logs":
+    case "attach": {
+      await connectOrStart(sock);
+      let cursor = 0;
+      for (;;) {
+        const reply = await sendRequest(sock, cmd.name === "jobs" ? { type: "jobs" }
+          : { type: cmd.name === "cancel" ? "cancel" : "inspect", id: cmd.id }, () => {});
+        if (reply.type !== "jobs") throw new Error(reply.type === "error" ? reply.message : "Restart the daemon");
+        if (cmd.name !== "attach") {
+          console.log(JSON.stringify(reply.jobs, null, 2));
+          return 0;
+        }
+        const job = reply.jobs[0];
+        for (const event of job.events?.slice(cursor) ?? []) console.error(JSON.stringify(event));
+        cursor = job.events?.length ?? 0;
+        if (!["queued", "running", "cancelling"].includes(job.status)) {
+          console.log(job.output || job.status);
+          return job.status === "ok" ? 0 : 1;
+        }
+        await new Promise(resolve => setTimeout(resolve, 500));
+      }
+    }
     case "run": {
       await connectOrStart(sock);
       const depth = Number(process.env.ORCH_DEPTH ?? 0) || 0;
@@ -106,6 +130,9 @@ async function main(): Promise<number> {
         sock,
         {
           type: "run",
+          background: cmd.background,
+          requestId: cmd.requestId,
+          parent: cmd.parent,
           prompt: cmd.prompt,
           cwd: resolve(cmd.cwd ?? process.cwd()),
           depth,
@@ -125,6 +152,10 @@ async function main(): Promise<number> {
           else if (m.type === "progress") process.stderr.write(`orch: ${m.text}\n`);
         },
       );
+      if (final.type === "jobs") {
+        console.log(final.jobs[0].id);
+        return 0;
+      }
       if (final.type === "error") throw new Error(final.message);
       if (final.type !== "result") throw new Error("unexpected reply from daemon");
       const r = final.result;

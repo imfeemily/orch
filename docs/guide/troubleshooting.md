@@ -37,3 +37,5 @@ Shows cooldowns and the last jobs, with `(failover)` and the model when one was 
 - No Windows support.
 
 An explicit Claude JSON error now counts as failure even when the CLI exits with code zero.
+
+`No such built-in module: node:sqlite` — Node.js 22.13+ required for background jobs. Restart with `orch daemon stop`.

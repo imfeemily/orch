@@ -37,3 +37,5 @@ orch status
 - ไม่รองรับ Windows
 
 เมื่อ Claude ตอบ JSON ว่าเกิดข้อผิดพลาด ระบบจะถือว่างานล้มเหลวแม้ CLI จะส่ง exit code 0
+
+`No such built-in module: node:sqlite` — Node.js 22.13+ required for background jobs. Restart with `orch daemon stop`.

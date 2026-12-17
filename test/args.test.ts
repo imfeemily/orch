@@ -125,3 +125,12 @@ describe("parseArgs", () => {
     expect(() => parseArgs(["nope"])).toThrow(/unknown command/);
   });
 });
+
+it("requires explicit durable storage for replay keys and preserves literal prompts", () => {
+  expect(parseArgs(["run", "--background", "--request-id", "key", "--", "--help"])).toMatchObject({
+    background: true, requestId: "key", prompt: "--help",
+  });
+  expect(() => parseArgs(["run", "--request-id", "key", "fix"])).toThrow(/background/);
+  expect(parseArgs(["continue", "id", "fix"])).toMatchObject({ name: "run", parent: "id", background: true });
+  expect(() => parseArgs(["cancel"])).toThrow();
+});
