@@ -106,7 +106,8 @@ export async function startDaemon(opts: DaemonOptions): Promise<{ close(): Promi
     };
     let req: Request;
     try {
-      req = JSON.parse(line);
+      const wire = JSON.parse(line);
+      req = wire?.type === "submit" ? { ...wire, type: "run" } : wire;
     } catch {
       send({ type: "error", message: "invalid JSON" });
       return;

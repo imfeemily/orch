@@ -444,3 +444,19 @@ it("resumes a UUID from a completed job and keeps the daemon socket during drain
     await closed;
   }
 });
+
+it("prevents old daemons from treating workflow or background requests as ordinary runs", async () => {
+  const s = setup(okRun);
+  const received: string[] = [];
+  const legacy = net.createServer(socket => socket.once("data", line => {
+    received.push(JSON.parse(line.toString()).type);
+    socket.end('{"type":"error","message":"unknown request type"}\n');
+  }));
+  await new Promise<void>(resolve => legacy.listen(s.sockPath, resolve));
+  try {
+    for (const extra of [{ workflow: "feature" }, { background: true }, {}]) {
+      await sendRequest(s.sockPath, { type: "run", prompt: "test", cwd: s.dir, depth: 0, ...extra }, () => {});
+    }
+    expect(received).toEqual(["submit", "submit", "run"]);
+  } finally { legacy.close(); }
+});

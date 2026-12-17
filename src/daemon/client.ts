@@ -25,7 +25,10 @@ export function sendRequest(
     socket.setEncoding("utf8");
     let buf = "";
     let done = false;
-    socket.on("connect", () => socket.write(`${JSON.stringify(req)}\n`));
+    // The old wire format silently ignores fields it does not recognize.
+    const wire = req.type === "run" && (req.background || req.workflow || req.requestId || req.parent)
+      ? { ...req, type: "submit" } : req;
+    socket.on("connect", () => socket.write(`${JSON.stringify(wire)}\n`));
     socket.on("data", (d) => {
       buf += d.toString();
       let i: number;
