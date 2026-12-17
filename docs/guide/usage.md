@@ -131,3 +131,7 @@ The optional token threshold stops subsequent roles based on reported usage. It 
 ## Job monitor
 
 `orch ui` prints a private loopback URL for a read-only view of the latest 100 background jobs. Search by agent or job ID and filter by status. Ctrl+C stops the monitor. Keep the URL private.
+
+## Adaptive routing
+
+`orch run --adaptive --no-auto "task"` opts into background storage and adjusts the default agent for plain tasks. Existing rules and cooldowns still apply. `orch logs ID` explains the choice. The daemon compares up to 100 finished background attempts in this directory, requiring five per agent and a gap of at least ten percentage points. This measures successful CLI outcomes, not whether the resulting code passed tests.

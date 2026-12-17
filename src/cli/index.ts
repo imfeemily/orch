@@ -154,6 +154,7 @@ async function main(): Promise<number> {
           type: "run",
           background: cmd.background,
           checkpoint: cmd.checkpoint,
+          adaptive: cmd.adaptive,
           workflow: cmd.workflow,
           requestId: cmd.requestId,
           parent: cmd.parent,

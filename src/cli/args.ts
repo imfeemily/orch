@@ -13,6 +13,7 @@ export type Command =
       background?: boolean;
       workflow?: string;
       checkpoint?: boolean;
+      adaptive?: boolean;
       requestId?: string;
       parent?: string;
       prompt: string;
@@ -60,6 +61,7 @@ export function parseArgs(argv: string[]): Command {
     const parent = cmd === "run" ? undefined : rest.shift();
     if (cmd !== "run" && !parent) throw new Error("Missing parent job ID");
     if (cmd === "resume" && !rest.length) rest.push("Check the working tree and continue the unfinished task.");
+    let adaptive = false;
     let checkpoint = false;
     let background = !!parent;
     let requestId: string | undefined;
@@ -119,6 +121,7 @@ export function parseArgs(argv: string[]): Command {
         only = agentOf(rest[++i]);
         continue;
       }
+      if (rest[i] === "--adaptive") { adaptive = true; background = true; continue; }
       if (rest[i] === "--checkpoint") { checkpoint = true; background = true; continue; }
       if (rest[i] === "--background") { background = true; continue; }
       if (rest[i] === "--request-id") {
@@ -141,6 +144,7 @@ export function parseArgs(argv: string[]): Command {
     if (auto === true && chosen.length > 0) throw new Error(`choose only one of --auto and ${chosen.join(" and ")}`);
     if (only && (chosen.length > 0 || auto === true)) throw new Error(`--only cannot be combined with ${chosen.length > 0 ? chosen.join(" or ") : "--auto"}`);
     return {
+      ...(adaptive ? { adaptive } : {}),
       ...(checkpoint ? { checkpoint } : {}),
       ...(background ? { background, requestId, parent } : {}),
       name: "run", prompt, cwd, context, role, roles, team,

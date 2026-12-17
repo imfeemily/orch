@@ -6,6 +6,7 @@ export type Request =
       background?: boolean;
       workflow?: string;
       checkpoint?: boolean;
+      adaptive?: boolean;
       requestId?: string;
       parent?: string;
       prompt: string;

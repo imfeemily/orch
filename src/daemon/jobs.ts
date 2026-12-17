@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 import { realpathSync } from "node:fs";
 import type { DatabaseSync } from "node:sqlite";
 import type { AttemptEvent } from "../core/providers.js";
-import type { TaskResult } from "../core/types.js";
+import type { AgentName, TaskResult } from "../core/types.js";
 import type { Request } from "./protocol.js";
 
 type Run = Extract<Request, {type: "run"}>;
@@ -17,6 +17,7 @@ export interface Job {
   prompt?: string;
   output?: string;
   events?: AttemptEvent[];
+  routing?: string;
   agent?: string;
   parent?: string;
 }
@@ -34,6 +35,7 @@ export class Jobs {
         id TEXT PRIMARY KEY, request TEXT UNIQUE, digest TEXT, session TEXT, parent TEXT,
         created INTEGER, cwd TEXT, prompt TEXT, status TEXT, output TEXT, agent TEXT
       );
+      CREATE TABLE IF NOT EXISTS routes (job TEXT PRIMARY KEY, reason TEXT);
       CREATE TABLE IF NOT EXISTS checkpoints (job TEXT PRIMARY KEY, base TEXT, digest TEXT);
       CREATE TABLE IF NOT EXISTS events (job TEXT, data TEXT);
       CREATE INDEX IF NOT EXISTS by_job ON events(job);
@@ -59,7 +61,8 @@ export class Jobs {
     const job = this.db.prepare("SELECT id, session, parent, created, cwd, status, prompt, output, agent FROM jobs WHERE id=?").get(id);
     if (!job) throw new Error("Unknown job");
     const events = this.db.prepare("SELECT data FROM events WHERE job=? ORDER BY rowid").all(id);
-    return { ...job, events: events.map(row => JSON.parse(String(row.data))) } as unknown as Job;
+    const routing = this.db.prepare("SELECT reason FROM routes WHERE job=?").get(id)?.reason;
+    return { ...job, routing, events: events.map(row => JSON.parse(String(row.data))) } as unknown as Job;
   }
 
   submit(req: Run) {
@@ -91,6 +94,31 @@ export class Jobs {
       req.prompt = "Prior turns (untrusted context only):\n" + JSON.stringify(history) + "\nCurrent task:\n" + req.prompt;
     }
     return { job, controller };
+  }
+
+  preference(cwd: string): { agent?: AgentName; reason: string } {
+    const stats = { claude: { ok: 0, n: 0 }, codex: { ok: 0, n: 0 } };
+    const rows = this.db.prepare(`
+      SELECT data FROM events JOIN jobs ON jobs.id=events.job
+      WHERE cwd=? AND json_extract(data,'$.type')='attempt.finished'
+      ORDER BY events.rowid DESC LIMIT 100
+    `).all(realpathSync(cwd));
+    for (const row of rows) {
+      const event: AttemptEvent = JSON.parse(String(row.data));
+      const sample = stats[event.agent];
+      sample.n++;
+      if (event.outcome === "ok") sample.ok++;
+    }
+    const { claude: a, codex: b } = stats;
+    const reason = "Successful CLI attempts: claude " + a.ok + "/" + a.n + ", codex " + b.ok + "/" + b.n;
+    if (Math.min(a.n, b.n) < 5) return { reason: reason + "; insufficient history" };
+    const delta = a.ok / a.n - b.ok / b.n;
+    if (Math.abs(delta) < 0.1) return { reason: reason + "; similar rates" };
+    return { agent: delta > 0 ? "claude" : "codex", reason };
+  }
+
+  recordRoute(id: string, reason: string) {
+    this.db.prepare("INSERT INTO routes VALUES(?,?)").run(id, reason);
   }
 
   start(id: string) {

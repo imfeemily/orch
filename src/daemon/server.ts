@@ -151,6 +151,9 @@ export async function startDaemon(opts: DaemonOptions): Promise<{ close(): Promi
       }
       const autoOn = req.only === undefined && (req.auto === true || (req.auto !== false && deps.config.auto.enabled && !hasSelector));
       const wantsRoles = hasSelector || req.dryRun === true || req.requireCodex === true || req.keepGoing === true || req.sequential === true;
+      if (req.adaptive && (!req.background || req.only || wantsRoles || autoOn || req.workflow)) {
+        throw new Error("Adaptive routing requires a plain background run; use --no-auto");
+      }
       let id: string | undefined;
       let execution = deps;
       if (req.background === true) {
@@ -188,6 +191,12 @@ export async function startDaemon(opts: DaemonOptions): Promise<{ close(): Promi
             return;
           }
           if (id) jobs().start(id);
+          if (id && req.adaptive) {
+            const preference = jobs().preference(req.cwd);
+            const defaultAgent = preference.agent ?? deps.config.defaultAgent;
+            jobs().recordRoute(id, preference.reason + "; default " + defaultAgent + " before rules and cooldowns");
+            execution = { ...execution, config: { ...deps.config, defaultAgent } };
+          }
           if (id && req.checkpoint === true) base = await baseline(req.cwd);
         }
         if (autoOn || wantsRoles || req.workflow) {
