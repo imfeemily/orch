@@ -101,3 +101,5 @@ The checkpoint stores HEAD and a hash of the final tracked text patch. The resto
 Workflow definitions come from the daemon home and require an approved canonical directory. The queue covers every sequential step and verification attempt. Reported token thresholds apply between roles. The dashboard reads the latest 100 job summaries and displays only IDs, creation times, statuses and selected attempt metadata.
 
 A client sends background and workflow runs as `submit` on the wire. This makes legacy daemons reject the message before starting an ordinary task.
+
+Structured handoff reports use bounded allowlisted string arrays with a fallback for older text summaries. When a session UUID is available it replaces the default last-session selector for summary calls.

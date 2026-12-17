@@ -48,17 +48,25 @@ function withAuthHints(message: string, attempts: Attempt[]): string {
 }
 
 const SUMMARY_PROMPT =
-  "In under 200 words, summarize what you completed so far and what remains for the task you were working on.";
+  "Summarize your task in under 200 words. Return only JSON with string arrays completed, pending, decisions, constraints, failedApproaches, tests, nextAction. Omit credentials. Do not edit files.";
 const SUMMARY_TIMEOUT_MS = 60_000;
 
 async function requestSummary(
   deps: Deps,
   agent: AgentName,
   req: TaskRequest,
+  sessionId?: string,
 ): Promise<string | undefined> {
   const cfg = deps.config.agents[agent];
   if (!cfg.summaryArgs) return undefined;
-  const r = await deps.run(cfg.command, cfg.summaryArgs, SUMMARY_PROMPT, {
+  let summaryArgs = cfg.summaryArgs;
+  if (sessionId && agent === "claude" && summaryArgs[0] === "-c") {
+    summaryArgs = ["--resume", sessionId, ...summaryArgs.slice(1)];
+  }
+  if (sessionId && agent === "codex" && summaryArgs[1] === "resume") {
+    summaryArgs = summaryArgs.map(arg => arg === "--last" ? sessionId : arg);
+  }
+  const r = await deps.run(cfg.command, summaryArgs, SUMMARY_PROMPT, {
     cwd: req.cwd,
     depth: req.depth,
     timeoutMs: SUMMARY_TIMEOUT_MS,
@@ -191,8 +199,9 @@ export async function runTask(deps: Deps, req: TaskRequest): Promise<TaskResult>
       cfg, { ...choice, contextArgs, roleArgs }, prompt,
       { cwd: req.cwd, depth: req.depth, onChunk: req.onChunk, signal: req.signal }, run,
     );
+    const sessionId = providers[agent].sessionId(cfg, result.stdout);
     deps.onAttempt?.({ type: "attempt.finished", attemptId, agent, outcome, durationMs: now() - startedAt,
-      sessionId: providers[agent].sessionId(cfg, result.stdout),
+      sessionId,
       tokens: parsed.usage ? billableTokens(parsed.usage) : undefined,
     });
     if (outcome === "limited") {
@@ -221,7 +230,7 @@ export async function runTask(deps: Deps, req: TaskRequest): Promise<TaskResult>
       promptChars: prompt.length,
     });
     const streamed = cfg.output === "text" && req.onChunk !== undefined;
-    return { text: parsed.text, detail: parsed.errorText ?? result.stderr, outcome, attempt, streamed };
+    return { sessionId, text: parsed.text, detail: parsed.errorText ?? result.stderr, outcome, attempt, streamed };
   };
 
   const before = req.only ? undefined : await workingStatus(req.cwd);
@@ -295,7 +304,7 @@ export async function runTask(deps: Deps, req: TaskRequest): Promise<TaskResult>
 
   // A resumed session cannot answer once the agent is rate-limited or logged out,
   // so only ask for a summary after a plain failure.
-  const summary = a1.outcome === "failed" ? await requestSummary(deps, first, req) : undefined;
+  const summary = a1.outcome === "failed" ? await requestSummary(deps, first, req, a1.sessionId) : undefined;
   const handoff = await buildHandoff({
     prompt: req.prompt,
     cwd: req.cwd,

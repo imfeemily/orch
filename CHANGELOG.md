@@ -4,6 +4,7 @@ All notable changes are listed here. Add user-visible changes under **Unreleased
 
 ## Unreleased
 
+- Request bounded decision and test summaries from the exact provider session when identified.
 - Reject unsupported background and workflow requests on older daemons instead of silently running a foreground task.
 - Show attempt metrics in the dashboard, resume and cancel over MCP, mask quoted credentials and clean up cancellation listeners.
 - Archive legacy state and usage in SQLite with private backups via orch migrate.

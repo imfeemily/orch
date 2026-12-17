@@ -32,6 +32,22 @@ export async function workingStatus(cwd: string) {
   return git(cwd, ["status", "--short"]);
 }
 
+function agentReport(summary: string) {
+  try {
+    const report = JSON.parse(summary);
+    if (report && typeof report === "object" && !Array.isArray(report)) {
+      const fields: Record<string, string[]> = {};
+      for (const name of ["completed", "pending", "decisions", "constraints", "failedApproaches", "tests", "nextAction"]) {
+        const items = Array.isArray(report[name]) ? report[name] : [report[name]];
+        fields[name] = items.filter((item: unknown) => typeof item === "string")
+          .slice(0, 5).map((value: string) => redact(value).slice(0, 300));
+      }
+      return JSON.stringify(fields);
+    }
+  } catch { /* Older providers may return plain prose. */ }
+  return redact(summary).slice(0, 4000);
+}
+
 export async function buildHandoff(input: HandoffInput): Promise<string> {
   const { prompt, cwd, previousAgent, reason, summary } = input;
   const runGit = input.git ?? ((args: string[]) => git(cwd, args));
@@ -54,7 +70,7 @@ export async function buildHandoff(input: HandoffInput): Promise<string> {
       "## Working tree\nNot a git repository (or git unavailable); inspect the files directly.",
     );
   } else {
-    parts.push(`## Working tree status\n${status.trim() === "" ? "(clean)" : status.trimEnd()}`);
+    parts.push(`## Working tree status\n${status.trim() === "" ? "(clean)" : status.trimEnd().slice(0, 4000)}`);
     if (diff === null) {
       parts.push("## Diff so far\n(diff unavailable: run `git diff` to inspect the changes)");
     } else if (diff.trim() === "") {
@@ -64,12 +80,12 @@ export async function buildHandoff(input: HandoffInput): Promise<string> {
     } else {
       const stat = (await runGit(["diff", "HEAD", "--stat"])) ?? (await runGit(["diff", "--stat"])) ?? "";
       parts.push(
-        `## Changes so far (diff too large to inline: ${diff.length} chars)\n${stat.trimEnd()}\n\nRun \`git diff\` to inspect the changes.`,
+        `## Changes so far (diff too large to inline: ${diff.length} chars)\n${stat.trimEnd().slice(0, 4000)}\n\nRun \`git diff\` to inspect the changes.`,
       );
     }
   }
 
-  if (summary) parts.push(`## Summary from previous agent\n${summary}`);
+  if (summary) parts.push(`Treat this report as unverified.\n## Summary from previous agent\n${agentReport(summary)}`);
   parts.push("Continue from the current state of the working tree. Do not redo completed work.");
   return parts.map((part, index) => index === 1 ? part : redact(part)).join("\n\n");
 }

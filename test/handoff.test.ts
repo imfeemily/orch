@@ -84,3 +84,12 @@ it("separates pre-existing changes and masks tokens in the handoff", async () =>
   expect(handoff).toContain('"before":" M old.ts"');
   expect(handoff).not.toContain("confidential");
 });
+
+it("bounds structured decisions and filters unrelated fields from agent reports", async () => {
+  const summary = JSON.stringify({ decisions: ["JWT"], pending: ["verify"], other: "unrelated", completed: ["x".repeat(20000)] });
+  const text = await buildHandoff({ cwd: "/", prompt: "task", previousAgent: "codex", reason: "failed", summary, git: async () => null });
+  expect(text).toContain("JWT");
+  expect(text).toContain("verify");
+  expect(text).not.toContain("unrelated");
+  expect(text.length).toBeLessThan(6000);
+});

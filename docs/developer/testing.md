@@ -51,3 +51,9 @@ Use a throwaway `ORCH_HOME` and run inside a git repository.
 2. Set `agents.claude.command: /usr/bin/false`, `orch daemon stop`, run again: `switched agent, finished with codex`, and `orch status` shows claude `available` (a plain failure sets no cooldown).
 3. Point `agents.claude.command` at a script that prints `usage limit reached` to stderr and exits 1: claude shows `cooling down` afterwards.
 4. Register the MCP server in both tools and call `orch_run` from each.
+
+## Durable execution
+
+Use Node 22.13 or newer for the complete suite. Job tests cover deduplication, local routing, cancellation, migration, native session selection and daemon shutdown. Dashboard tests check that the HTTP surface strips prompts, paths and native session IDs. Checkpoint tests create temporary repositories.
+
+For manual offline comparison, compile the baseline and candidate separately. Give each a private ORCH_HOME and configure both providers as the same local stub executable. Start the daemon once, measure 15 sequential CLI calls from the same kind of temporary directory and compare medians. This measures process startup and orchestration overhead only. Exercise SIGKILL on a disposable daemon, then check interrupted status and duplicate request handling before continuing. External children can outlive the daemon.

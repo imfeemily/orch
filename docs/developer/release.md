@@ -24,3 +24,9 @@ The package is published to npm as `claude-codex-orch`; the commands are `orch` 
 
 - Confirm the docs site shows the new changelog entry.
 - Users update with `npm install -g claude-codex-orch@latest` and then `orch daemon stop` so the new code runs.
+
+## Upgrade and compatibility checks
+
+For the first release containing durable jobs, use Node 22.13+ and a disposable ORCH_HOME for validation. Stop an older daemon first. See [upgrade instructions](../guide/usage.md#upgrade-from-0-4). Check the archive and file permissions before handling existing data. Downgrades retain foreground JSON and ledger compatibility. Stop the new daemon and keep orch.db and legacy-backup private.
+
+Before tagging, verify provider-specific native resume and summary syntax against supported CLI releases in an authorized manual session. Automated tests must keep using fakes. Check availability of node:sqlite on each platform. A development branch and a package dry run do not publish a release.
