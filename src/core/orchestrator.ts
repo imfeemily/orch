@@ -7,7 +7,7 @@ import { type Route, otherAgent, pickRoleRoute, pickRoute } from "./router.js";
 import { pickOnlyRoute } from "./tiers.js";
 import type { StateStore } from "./state.js";
 import type { AgentName, Attempt, Config, RunFn, TaskResult } from "./types.js";
-import { type Ledger, sumUsage } from "./usage.js";
+import { type Ledger, billableTokens, sumUsage } from "./usage.js";
 
 export interface Deps {
   config: Config;
@@ -30,6 +30,7 @@ export interface TaskRequest {
   role?: string;
   /** run only this agent: tier-based model and effort, no failover to the other agent */
   only?: AgentName;
+  native?: { agent: AgentName; id: string };
   /** groups the runs of one team in the ledger (used as the task id) */
   runId?: string;
 }
@@ -177,7 +178,10 @@ export async function runTask(deps: Deps, req: TaskRequest): Promise<TaskResult>
   const routedModel = route.model;
   const taskId = req.runId ?? randomUUID().slice(0, 8);
   const runAttempt = async (agent: AgentName, prompt: string, choice: Route = { agent }) => {
-    const cfg = config.agents[agent];
+    const original = config.agents[agent];
+    const cfg = req.native?.agent === agent
+      ? { ...original, args: providers[agent].resumeArgs(original, req.native.id) }
+      : original;
     const startedAt = now();
     const contextArgs = contextName ? config.contexts[contextName]?.[agent] : undefined;
     const roleArgs = roleCfg?.agentArgs?.[agent] ?? (req.only && choice.write ? cfg.writeArgs : undefined);
@@ -187,7 +191,10 @@ export async function runTask(deps: Deps, req: TaskRequest): Promise<TaskResult>
       cfg, { ...choice, contextArgs, roleArgs }, prompt,
       { cwd: req.cwd, depth: req.depth, onChunk: req.onChunk, signal: req.signal }, run,
     );
-    deps.onAttempt?.({ type: "attempt.finished", attemptId, agent, outcome, durationMs: now() - startedAt });
+    deps.onAttempt?.({ type: "attempt.finished", attemptId, agent, outcome, durationMs: now() - startedAt,
+      sessionId: providers[agent].sessionId(cfg, result.stdout),
+      tokens: parsed.usage ? billableTokens(parsed.usage) : undefined,
+    });
     if (outcome === "limited") {
       const until = parseResetTime(detail, now()) ?? now() + cfg.defaultCooldownSec * 1000;
       bestEffort(() => state.setCooldown(agent, until));

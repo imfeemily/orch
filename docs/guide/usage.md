@@ -135,3 +135,5 @@ The optional token threshold stops subsequent roles based on reported usage. It 
 ## Adaptive routing
 
 `orch run --adaptive --no-auto "task"` opts into background storage and adjusts the default agent for plain tasks. Existing rules and cooldowns still apply. `orch logs ID` explains the choice. The daemon compares up to 100 finished background attempts in this directory, requiring five per agent and a gap of at least ten percentage points. This measures successful CLI outcomes, not whether the resulting code passed tests.
+
+With the standard CLI arguments, `orch continue ID --native "task"` can reuse the recorded UUID when the same provider is selected. Use a plain job with auto disabled. Other providers use the bounded history. Native sessions may contain earlier sensitive material and require provider support.

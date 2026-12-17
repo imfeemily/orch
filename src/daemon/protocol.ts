@@ -7,6 +7,7 @@ export type Request =
       workflow?: string;
       checkpoint?: boolean;
       adaptive?: boolean;
+      native?: boolean;
       requestId?: string;
       parent?: string;
       prompt: string;

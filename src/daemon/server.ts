@@ -96,6 +96,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<{ close(): Promi
     unlinkSync(sockPath); // stale socket from a crashed daemon
   }
 
+  let closing: Promise<void> | undefined;
   let store: Jobs | undefined;
   const jobs = () => store ??= new Jobs(join(dirname(sockPath), "orch.db"));
   const pending = new Set<Promise<void>>();
@@ -112,6 +113,9 @@ export async function startDaemon(opts: DaemonOptions): Promise<{ close(): Promi
       return;
     }
     if (!req || typeof req !== "object") return send({ type: "error", message: "invalid request" });
+    if (closing && (req.type === "run" || req.type === "rollback")) {
+      return send({ type: "error", message: "Daemon is draining active jobs" });
+    }
     if (req.type === "rollback") {
       const job = jobs().read(req.id);
       if (req.cwd !== job.cwd) throw new Error("Run from the original directory");
@@ -151,6 +155,9 @@ export async function startDaemon(opts: DaemonOptions): Promise<{ close(): Promi
       }
       const autoOn = req.only === undefined && (req.auto === true || (req.auto !== false && deps.config.auto.enabled && !hasSelector));
       const wantsRoles = hasSelector || req.dryRun === true || req.requireCodex === true || req.keepGoing === true || req.sequential === true;
+      if (req.native && (!req.parent || !req.background || wantsRoles || req.only || autoOn || req.workflow || req.adaptive)) {
+        throw new Error("Native continuation requires a plain parent turn; use --no-auto");
+      }
       if (req.adaptive && (!req.background || req.only || wantsRoles || autoOn || req.workflow)) {
         throw new Error("Adaptive routing requires a plain background run; use --no-auto");
       }
@@ -232,7 +239,10 @@ export async function startDaemon(opts: DaemonOptions): Promise<{ close(): Promi
           await complete(result);
           return;
         }
+        const previous = req.native && req.parent ? jobs().read(req.parent).events?.at(-1) : undefined;
+        if (req.native && !previous?.sessionId) throw new Error("No native provider session was recorded");
         const result = await runTask(execution, {
+          native: previous?.sessionId ? { agent: previous.agent, id: previous.sessionId } : undefined,
           prompt: req.prompt,
           cwd: req.cwd,
           depth: Number(req.depth) || 0,
@@ -288,10 +298,9 @@ export async function startDaemon(opts: DaemonOptions): Promise<{ close(): Promi
   release();
 
   return {
-    close: () =>
+    close: () => closing ??= Promise.all(pending).then(() =>
       new Promise<void>((resolve) => {
-        server.close(async () => {
-          await Promise.all(pending);
+        server.close(() => {
           store?.close();
           try {
             // only remove the socket if it is still ours: a newer daemon may have replaced it
@@ -301,6 +310,6 @@ export async function startDaemon(opts: DaemonOptions): Promise<{ close(): Promi
           }
           resolve();
         });
-      }),
+      })),
   };
 }

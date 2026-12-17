@@ -7,7 +7,7 @@ export const USAGE = `usage:
   orch logs ID                    inspect a saved job and attempt events
   orch attach ID                  follow an existing job
   orch cancel ID                  request cancellation
-  orch continue ID <prompt>       start another background turn in this directory
+  orch continue ID [--native] <prompt>       start another background turn in this directory
   orch resume ID                  continue unfinished work as a new turn
   orch run [--background] [--adaptive] [--checkpoint] [--request-id KEY] [--cwd DIR] [--context NAME] [--role NAME | --team NAME | --roles A,B | --auto | --no-auto] [--dry-run] [--require-codex] [--keep-going] [--sequential] [--only claude|codex] <prompt>
                                    run a task (fails over between claude and codex); roles split it into steps

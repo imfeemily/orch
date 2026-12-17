@@ -4,6 +4,7 @@ All notable changes are listed here. Add user-visible changes under **Unreleased
 
 ## Unreleased
 
+- Use explicit native session IDs for optional continuation and retain daemon ownership while background work drains.
 - Opt into adaptive default routing from local attempt outcomes with an explanation in job history.
 - Monitor recent background jobs through a read-only loopback dashboard.
 - Add directory-scoped workflows with sequential role dependencies, explicit verification commands and limited repairs.

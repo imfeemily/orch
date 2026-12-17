@@ -417,3 +417,30 @@ it("checks approved workflow commands in the configured directory", async () => 
   expect(await sendRequest(s.sockPath, req, () => {})).toMatchObject({ type: "result", result: { status: "ok", output: "verified\npart1 part2" } });
   expect(await sendRequest(s.sockPath, { ...req, cwd: tmpdir() }, () => {})).toMatchObject({ type: "error" });
 });
+
+it("resumes a UUID from a completed job and keeps the daemon socket during drain", async () => {
+  let unblock!: () => void;
+  const waiting = new Promise<void>(resolve => { unblock = resolve; });
+  const argsSeen: string[][] = [];
+  const uuid = "12234678-1234-1234-1234-123456789012";
+  const s = setup(async (_cmd, args) => {
+    argsSeen.push(args);
+    if (argsSeen.length === 2) await waiting;
+    return { exitCode: 0, stdout: JSON.stringify({ result: "done", session_id: uuid }), stderr: "" };
+  });
+  const daemon = await startDaemon({ ...s, deps: { ...s.deps, config: DEFAULT_CONFIG } });
+  const req = { type: "run" as const, background: true, cwd: s.dir, depth: 0, prompt: "task" };
+  const receipt = await sendRequest(s.sockPath, req, () => {});
+  if (receipt.type !== "jobs") throw new Error("expected job");
+  const parent = receipt.jobs[0].id;
+  await expect.poll(() => sendRequest(s.sockPath, { type: "inspect", id: parent }, () => {})).toMatchObject({ jobs: [{ status: "ok" }] });
+  await sendRequest(s.sockPath, { ...req, parent, native: true }, () => {});
+  await expect.poll(() => argsSeen[1]).toContain(uuid);
+  const closed = daemon.close();
+  try {
+    expect(await isAlive(s.sockPath)).toBe(true);
+  } finally {
+    unblock();
+    await closed;
+  }
+});

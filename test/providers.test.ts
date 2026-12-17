@@ -25,3 +25,16 @@ it("honors a Claude error envelope even on exit zero", async () => {
     }));
   expect(res.outcome).toBe("limited");
 });
+
+it.each(["claude", "codex"] as const)("resumes %s by exact session id and keeps the prompt guarded", async agent => {
+  const id = "93ab133d-12f5-4e2e-8156-25769b953d83";
+  const config = DEFAULT_CONFIG.agents[agent];
+  const response = agent === "claude" ? JSON.stringify({result:"done", session_id:id}) :
+    JSON.stringify({type:"thread.started", thread_id:id});
+  const provider = providers[agent];
+  const args = provider.resumeArgs(config, id);
+  expect(args).toContain(id);
+  expect(args.slice(-2)).toEqual(["--", "{prompt}"]);
+  expect(provider.sessionId(config, response)).toBe(id);
+  expect(() => provider.resumeArgs(config, "--last")).toThrow();
+});
