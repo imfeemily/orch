@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { dashboard } from "./dashboard.js";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -105,6 +106,19 @@ async function main(): Promise<number> {
       const reply = await sendRequest(sock, { type: "rollback", id: cmd.id, cwd: process.cwd(), apply: cmd.apply }, () => {});
       if (reply.type !== "diff") throw new Error(reply.type === "error" ? reply.message : "Restart daemon");
       console.log(cmd.apply ? "Reversed tracked edits" : reply.text);
+      return 0;
+    }
+    case "ui": {
+      await connectOrStart(sock);
+      const list = async () => {
+        const reply = await sendRequest(sock, { type: "jobs" }, () => {});
+        if (reply.type !== "jobs") throw new Error(reply.type === "error" ? reply.message : "Restart daemon");
+        return reply.jobs;
+      };
+      await list();
+      const app = await dashboard(list);
+      console.log(app.url);
+      await new Promise<void>(resolve => app.server.once("close", resolve));
       return 0;
     }
     case "jobs":

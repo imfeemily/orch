@@ -127,3 +127,7 @@ Run `orch workflow feature "add tests"` after saving this example in `$ORCH_HOME
 ```
 
 The optional token threshold stops subsequent roles based on reported usage. It cannot cap a single call. Missing usage stops a budgeted workflow. A zero exit means the command succeeded, not necessarily that tests ran.
+
+## Job monitor
+
+`orch ui` prints a private loopback URL for a read-only view of the latest 100 background jobs. Search by agent or job ID and filter by status. Ctrl+C stops the monitor. Keep the URL private.

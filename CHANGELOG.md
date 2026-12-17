@@ -4,6 +4,7 @@ All notable changes are listed here. Add user-visible changes under **Unreleased
 
 ## Unreleased
 
+- Monitor recent background jobs through a read-only loopback dashboard.
 - Add directory-scoped workflows with sequential role dependencies, explicit verification commands and limited repairs.
 - Capture pre-attempt Git status, mask common credential patterns and support guarded reversal of tracked text edits.
 - Add opt-in SQLite background jobs, request deduplication, bounded session continuation, cancellation, attempt history and MCP inspection.

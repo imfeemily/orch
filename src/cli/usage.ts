@@ -1,4 +1,5 @@
 export const USAGE = `usage:
+  orch ui                         local read-only job dashboard
   orch workflow NAME <task>       run approved roles and checks from workflows.json
   orch diff ID                    preview a --checkpoint job patch
   orch rollback ID [--apply]      preview or reverse unchanged tracked edits

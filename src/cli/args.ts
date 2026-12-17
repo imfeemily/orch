@@ -31,6 +31,7 @@ export type Command =
   | { name: "explain"; prompt: string; only?: AgentName }
   | { name: "mcp-config"; client: McpClient; write: boolean; cwd?: string }
   | { name: "rollback"; id: string; apply: boolean }
+  | { name: "ui" }
   | { name: "jobs" }
   | { name: "logs" | "attach" | "cancel"; id: string }
   | { name: "status" }
@@ -49,6 +50,7 @@ export function parseArgs(argv: string[]): Command {
     if (!rest[0] || !rest.slice(1).join(" ").trim()) throw new Error("Expected workflow name and task");
     return { name: "run", workflow: rest[0], prompt: rest.slice(1).join(" ") };
   }
+  if (cmd === "ui" && !rest.length) return { name: "ui" };
   if (cmd === "jobs" && !rest.length) return { name: "jobs" };
   if (cmd === "logs" || cmd === "attach" || cmd === "cancel") {
     if (rest.length !== 1) throw new Error("Expected one job ID");
