@@ -5,14 +5,14 @@
 
 ## สิ่งที่ต้องมี
 
-- Node.js 20 ขึ้นไป
+- Node.js 22.13 ขึ้นไปสำหรับทุกฟีเจอร์ (Node.js 20 ใช้งาน foreground ได้)
 - ติดตั้ง `claude` และ `codex` และ login ให้เรียบร้อยบนเครื่องเดียวกัน
 - macOS หรือ Linux (ใช้ unix domain socket)
 
 ## ติดตั้ง
 
 ```bash
-npm install -g claude-codex-orch
+npm install -g git+https://github.com/imfeemily/orch.git#v1.0.0
 orch init
 ```
 

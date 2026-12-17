@@ -4,14 +4,14 @@
 
 ## Requirements
 
-- Node.js 20 or newer
+- Node.js 22.13 or newer for all features (Node.js 20 supports foreground tasks)
 - `claude` (Claude Code) and `codex` installed and logged in on the same machine
 - macOS or Linux (it uses a unix domain socket)
 
 ## Install
 
 ```bash
-npm install -g claude-codex-orch
+npm install -g git+https://github.com/imfeemily/orch.git#v1.0.0
 orch init
 ```
 

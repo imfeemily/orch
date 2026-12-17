@@ -4,6 +4,8 @@ All notable changes are listed here. Add user-visible changes under **Unreleased
 
 ## Unreleased
 
+## 1.0.0 (2026-12-17)
+
 - Cancel queued jobs immediately without disturbing active work. Report the installed version in the MCP handshake.
 - Request bounded decision and test summaries from the exact provider session when identified.
 - Reject unsupported background and workflow requests on older daemons instead of silently running a foreground task.
