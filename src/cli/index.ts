@@ -99,6 +99,14 @@ async function main(): Promise<number> {
       return 0;
     }
 
+    case "rollback": {
+      if (Number(process.env.ORCH_DEPTH) > 0) throw new Error("Nested rollback refused");
+      await connectOrStart(sock);
+      const reply = await sendRequest(sock, { type: "rollback", id: cmd.id, cwd: process.cwd(), apply: cmd.apply }, () => {});
+      if (reply.type !== "diff") throw new Error(reply.type === "error" ? reply.message : "Restart daemon");
+      console.log(cmd.apply ? "Reversed tracked edits" : reply.text);
+      return 0;
+    }
     case "jobs":
     case "cancel":
     case "logs":
@@ -131,6 +139,7 @@ async function main(): Promise<number> {
         {
           type: "run",
           background: cmd.background,
+          checkpoint: cmd.checkpoint,
           requestId: cmd.requestId,
           parent: cmd.parent,
           prompt: cmd.prompt,

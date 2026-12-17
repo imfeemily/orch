@@ -113,3 +113,7 @@ Restart the daemon after upgrading. Run `orch run --background --request-id tick
 From the same directory, `orch continue ID "add tests"` or `orch resume ID` starts a new background turn with up to four prior prompt and answer excerpts. Specify agent and role options again. Check the files first after a crash. Unfinished work becomes interrupted and is never automatically retried. Stopping the daemon gracefully waits for background tasks.
 
 MCP supports background and requestId on orch_run plus orch_jobs and orch_inspect. All clients using the same daemon can read saved jobs. Background mode keeps prompts, answers and attempt metadata in orch.db under ORCH_HOME indefinitely. Pattern masking is incomplete. Keep secrets out of prompts and output. Foreground state and usage files remain separate.
+
+## Guarded rollback
+
+From a clean Git root, `orch run --checkpoint "edit existing files"` starts a background job. Use `orch diff ID` or `orch rollback ID` to preview its forward patch, then `orch rollback ID --apply` to reverse it. Stop other editors first. The daemon compares HEAD and the patch hash at completion and again before reversal. New, staged, deleted, binary or subsequently edited files can prevent recovery. Ignored files are outside this protection. This is not a backup. Failover now includes observed status before and after the first attempt, with basic secret masking on generated context.

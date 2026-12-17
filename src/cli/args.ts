@@ -11,6 +11,7 @@ export type Command =
   | {
       name: "run";
       background?: boolean;
+      checkpoint?: boolean;
       requestId?: string;
       parent?: string;
       prompt: string;
@@ -28,6 +29,7 @@ export type Command =
     }
   | { name: "explain"; prompt: string; only?: AgentName }
   | { name: "mcp-config"; client: McpClient; write: boolean; cwd?: string }
+  | { name: "rollback"; id: string; apply: boolean }
   | { name: "jobs" }
   | { name: "logs" | "attach" | "cancel"; id: string }
   | { name: "status" }
@@ -38,6 +40,10 @@ export type Command =
 
 export function parseArgs(argv: string[]): Command {
   const [cmd, ...rest] = argv;
+  if (cmd === "diff" || cmd === "rollback") {
+    if (!rest[0] || rest.length > 2 || (rest.length === 2 && (cmd !== "rollback" || !["--apply", "--dry-run"].includes(rest[1])))) throw new Error("Expected job ID and optional --apply");
+    return { name: "rollback", id: rest[0], apply: rest[1] === "--apply" };
+  }
   if (cmd === "jobs" && !rest.length) return { name: "jobs" };
   if (cmd === "logs" || cmd === "attach" || cmd === "cancel") {
     if (rest.length !== 1) throw new Error("Expected one job ID");
@@ -47,6 +53,7 @@ export function parseArgs(argv: string[]): Command {
     const parent = cmd === "run" ? undefined : rest.shift();
     if (cmd !== "run" && !parent) throw new Error("Missing parent job ID");
     if (cmd === "resume" && !rest.length) rest.push("Check the working tree and continue the unfinished task.");
+    let checkpoint = false;
     let background = !!parent;
     let requestId: string | undefined;
     let cwd: string | undefined;
@@ -105,6 +112,7 @@ export function parseArgs(argv: string[]): Command {
         only = agentOf(rest[++i]);
         continue;
       }
+      if (rest[i] === "--checkpoint") { checkpoint = true; background = true; continue; }
       if (rest[i] === "--background") { background = true; continue; }
       if (rest[i] === "--request-id") {
         requestId = rest[++i];
@@ -126,6 +134,7 @@ export function parseArgs(argv: string[]): Command {
     if (auto === true && chosen.length > 0) throw new Error(`choose only one of --auto and ${chosen.join(" and ")}`);
     if (only && (chosen.length > 0 || auto === true)) throw new Error(`--only cannot be combined with ${chosen.length > 0 ? chosen.join(" or ") : "--auto"}`);
     return {
+      ...(checkpoint ? { checkpoint } : {}),
       ...(background ? { background, requestId, parent } : {}),
       name: "run", prompt, cwd, context, role, roles, team,
       ...(dryRun ? { dryRun } : {}), ...(requireCodex ? { requireCodex } : {}), ...(keepGoing ? { keepGoing } : {}),

@@ -4,6 +4,7 @@ export type Request =
   | {
       type: "run";
       background?: boolean;
+      checkpoint?: boolean;
       requestId?: string;
       parent?: string;
       prompt: string;
@@ -20,12 +21,14 @@ export type Request =
       sequential?: boolean;
       only?: AgentName;
     }
+  | { type: "rollback"; id: string; cwd: string; apply: boolean }
   | { type: "jobs" }
   | { type: "inspect" | "cancel"; id: string }
   | { type: "status" }
   | { type: "shutdown" };
 
 export type Message =
+  | { type: "diff"; text: string }
   | { type: "jobs"; jobs: import("./jobs.js").Job[] }
   | { type: "chunk"; text: string }
   | { type: "progress"; text: string }

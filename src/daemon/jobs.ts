@@ -1,3 +1,4 @@
+import { redact } from "../core/redact.js";
 import { randomUUID, createHash } from "node:crypto";
 import { createRequire } from "node:module";
 import { realpathSync } from "node:fs";
@@ -20,9 +21,6 @@ export interface Job {
   parent?: string;
 }
 
-const redact = (text: string) => text.replace(/\b(Bearer\s+|(?:api[_-]?key|token|password|secret)\s*[:=]\s*)\S+/gi, "$1[redacted]")
-  .replace(/\b(?:sk-|ghp_|github_pat_)[\w-]{12,}/g, "[redacted]");
-
 export class Jobs {
   private db: DatabaseSync;
   private active = new Map<string, AbortController>();
@@ -36,10 +34,21 @@ export class Jobs {
         id TEXT PRIMARY KEY, request TEXT UNIQUE, digest TEXT, session TEXT, parent TEXT,
         created INTEGER, cwd TEXT, prompt TEXT, status TEXT, output TEXT, agent TEXT
       );
+      CREATE TABLE IF NOT EXISTS checkpoints (job TEXT PRIMARY KEY, base TEXT, digest TEXT);
       CREATE TABLE IF NOT EXISTS events (job TEXT, data TEXT);
       CREATE INDEX IF NOT EXISTS by_job ON events(job);
       UPDATE jobs SET status='interrupted' WHERE status IN ('queued','running','cancelling');
     `);
+  }
+
+  checkpoint(id: string, cp: {base: string; digest: string}) {
+    this.db.prepare("INSERT INTO checkpoints VALUES(?,?,?)").run(id, cp.base, cp.digest);
+  }
+
+  getCheckpoint(id: string) {
+    const row = this.db.prepare("SELECT base,digest FROM checkpoints WHERE job=?").get(id);
+    if (!row) throw new Error("No reversible checkpoint for this job");
+    return { base: String(row.base), digest: String(row.digest) };
   }
 
   list(): Job[] {

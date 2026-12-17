@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { providers, type AttemptEvent } from "./providers.js";
-import { buildHandoff } from "./handoff.js";
+import { buildHandoff, workingStatus } from "./handoff.js";
 import { parseAgentOutput } from "./output.js";
 import { parseResetTime } from "./reset.js";
 import { type Route, otherAgent, pickRoleRoute, pickRoute } from "./router.js";
@@ -217,6 +217,7 @@ export async function runTask(deps: Deps, req: TaskRequest): Promise<TaskResult>
     return { text: parsed.text, detail: parsed.errorText ?? result.stderr, outcome, attempt, streamed };
   };
 
+  const before = req.only ? undefined : await workingStatus(req.cwd);
   const a1 = await runAttempt(first, req.prompt, route);
   if (a1.outcome === "ok") {
     return record({
@@ -291,6 +292,7 @@ export async function runTask(deps: Deps, req: TaskRequest): Promise<TaskResult>
   const handoff = await buildHandoff({
     prompt: req.prompt,
     cwd: req.cwd,
+    before,
     previousAgent: first,
     reason: a1.outcome,
     summary,

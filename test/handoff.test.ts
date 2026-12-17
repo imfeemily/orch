@@ -76,3 +76,11 @@ describe("buildHandoff", () => {
     expect(out).toContain("finished steps 1-2");
   });
 });
+
+it("separates pre-existing changes and masks tokens in the handoff", async () => {
+  const handoff = await buildHandoff({ prompt: "fix", cwd: "/", previousAgent: "claude",
+    reason: "limited", before: " M old.ts", git: async args =>
+      args[0] === "status" ? " M old.ts\n?? new.ts" : "+token=confidential" });
+  expect(handoff).toContain('"before":" M old.ts"');
+  expect(handoff).not.toContain("confidential");
+});

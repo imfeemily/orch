@@ -1,3 +1,4 @@
+import { baseline, seal, rollback } from "./checkpoint.js";
 import { Jobs } from "./jobs.js";
 import { WorkspaceQueue } from "./workspace-queue.js";
 import { chmodSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, statSync, unlinkSync, writeSync } from "node:fs";
@@ -110,6 +111,17 @@ export async function startDaemon(opts: DaemonOptions): Promise<{ close(): Promi
       return;
     }
     if (!req || typeof req !== "object") return send({ type: "error", message: "invalid request" });
+    if (req.type === "rollback") {
+      const job = jobs().read(req.id);
+      if (req.cwd !== job.cwd) throw new Error("Run from the original directory");
+      const release = await workspaces.acquire(job.cwd);
+      try {
+        if (!signal.aborted) send({ type: "diff", text: await rollback(job.cwd, jobs().getCheckpoint(req.id), req.apply === true) });
+      } finally {
+        release();
+      }
+      return;
+    }
     if (req.type === "jobs" || req.type === "inspect" || req.type === "cancel") {
       const rows = req.type === "jobs" ? jobs().list() : [req.type === "cancel" ? jobs().cancel(req.id) : jobs().read(req.id)];
       send({ type: "jobs", jobs: rows });
@@ -149,6 +161,17 @@ export async function startDaemon(opts: DaemonOptions): Promise<{ close(): Promi
         signal = controller.signal;
         execution = { ...deps, onAttempt: event => journal.event(job.id, event) };
       }
+      let base: string | undefined;
+      const complete = async (result: import("../core/types.js").TaskResult) => {
+        if (id && base) {
+          try {
+            jobs().checkpoint(id, await seal(req.cwd, base));
+          } catch (error) {
+            result.output += "\nCheckpoint unavailable: " + String(error);
+          }
+        }
+        respond({ type: "result", result });
+      };
       const respond = (message: Message) => {
         if (!id) return send(message);
         if (message.type === "result") jobs().finish(id, message.result);
@@ -164,6 +187,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<{ close(): Promi
             return;
           }
           if (id) jobs().start(id);
+          if (id && req.checkpoint === true) base = await baseline(req.cwd);
         }
         if (autoOn || wantsRoles) {
           const readiness =
@@ -189,7 +213,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<{ close(): Promi
               onProgress: (text) => respond({ type: "progress", text }),
             },
           );
-          respond({ type: "result", result });
+          await complete(result);
           return;
         }
         const result = await runTask(execution, {
@@ -201,7 +225,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<{ close(): Promi
           signal,
           onChunk: (text) => respond({ type: "chunk", text }),
         });
-        respond({ type: "result", result });
+        await complete(result);
       } catch (e) {
         respond({ type: "error", message: e instanceof Error ? e.message : String(e) });
       } finally {

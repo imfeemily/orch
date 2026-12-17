@@ -1,4 +1,6 @@
 export const USAGE = `usage:
+  orch diff ID                    preview a --checkpoint job patch
+  orch rollback ID [--apply]      preview or reverse unchanged tracked edits
   orch jobs                       list recent background jobs
   orch logs ID                    inspect a saved job and attempt events
   orch attach ID                  follow an existing job
