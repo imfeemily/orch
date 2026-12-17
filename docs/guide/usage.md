@@ -99,3 +99,9 @@ Cancelling a call stops the running agent.
 3. **Fail over once.** On a non-zero exit the other agent gets the task. Only a rate-limit match puts the first agent on cooldown, until the reset time in the message when there is one, otherwise `defaultCooldownSec`. A "not logged in" error is reported with the fix and sets no cooldown.
 4. **Hand over cheaply.** The second agent receives the original prompt and `git status`. The diff is inlined only when it is 4000 characters or less; otherwise `git diff --stat` and the agent reads files itself. A summary from the first agent is requested only after a plain failure.
 5. **Guard.** Agents started by orch cannot call orch again (`ORCH_DEPTH`).
+
+## Concurrent requests
+
+One daemon runs one request at a time per Git checkout, in arrival order. A CLI run in the repository root and an MCP run in a subdirectory share a queue. Separate checkouts can run concurrently. Outside Git, the queue uses the resolved working directory.
+
+Keep the client connected while waiting. Disconnecting cancels a queued run. Status and dry runs bypass the queue. Separate read-only requests also queue, while parallel roles within one team retain their existing behavior. Other daemons and external editors can still change files.

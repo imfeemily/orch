@@ -326,3 +326,56 @@ describe("daemon", () => {
     expect(JSON.parse(reply)).toMatchObject({ type: "error" });
   });
 });
+
+it.each([true, false])("coordinates concurrent clients (same checkout: %s)", async (shared) => {
+  let active = 0;
+  let peak = 0;
+  const s = setup(async (...args) => {
+    peak = Math.max(peak, ++active);
+    await new Promise(resolve => setTimeout(resolve, 40));
+    active--;
+    return okRun(...args);
+  });
+  mkdirSync(join(s.dir, ".git"));
+  const other = join(s.dir, "sub");
+  mkdirSync(other);
+  if (!shared) writeFileSync(join(other, ".git"), "gitdir: elsewhere");
+  closers.push((await startDaemon(s)).close);
+  const results = await Promise.all([s.dir, other].map(cwd =>
+    sendRequest(s.sockPath, { type: "run", prompt: "edit", cwd, depth: 0 }, () => {}),
+  ));
+  expect(results.map(m => m.type)).toEqual(["result", "result"]);
+  expect(peak).toBe(shared ? 1 : 2);
+});
+
+it("skips disconnected waiters and lets the next client run", async () => {
+  let unblock!: () => void;
+  let started!: () => void;
+  const gate = new Promise<void>(resolve => { unblock = resolve; });
+  const ready = new Promise<void>(resolve => { started = resolve; });
+  const calls: string[] = [];
+  const s = setup(async (cmd, args, prompt, opts) => {
+    calls.push(prompt);
+    started();
+    await gate;
+    return okRun(cmd, args, prompt, opts);
+  });
+  closers.push((await startDaemon(s)).close);
+  const request = (prompt: string) => ({ type: "run" as const, prompt, cwd: s.dir, depth: 0 });
+  const first = sendRequest(s.sockPath, request("first"), () => {});
+  await ready;
+  const waiter = net.connect(s.sockPath);
+  try {
+    waiter.end(JSON.stringify(request("skip")) + "\n");
+    await new Promise<void>((resolve, reject) => {
+      waiter.on("error", reject);
+      waiter.on("close", () => resolve());
+      waiter.resume();
+    });
+  } finally {
+    unblock();
+  }
+  await first;
+  await sendRequest(s.sockPath, request("last"), () => {});
+  expect(calls).toEqual(["first", "last"]);
+});

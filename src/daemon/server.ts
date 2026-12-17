@@ -1,3 +1,4 @@
+import { WorkspaceQueue } from "./workspace-queue.js";
 import { chmodSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, statSync, unlinkSync, writeSync } from "node:fs";
 import net from "node:net";
 import { dirname, isAbsolute } from "node:path";
@@ -92,6 +93,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<{ close(): Promi
     unlinkSync(sockPath); // stale socket from a crashed daemon
   }
 
+  const workspaces = new WorkspaceQueue();
   const handle = async (socket: net.Socket, line: string, signal: AbortSignal) => {
     const send = (m: Message) => {
       if (!socket.destroyed) socket.write(`${JSON.stringify(m)}\n`);
@@ -125,7 +127,13 @@ export async function startDaemon(opts: DaemonOptions): Promise<{ close(): Promi
       }
       const autoOn = req.only === undefined && (req.auto === true || (req.auto !== false && deps.config.auto.enabled && !hasSelector));
       const wantsRoles = hasSelector || req.dryRun === true || req.requireCodex === true || req.keepGoing === true || req.sequential === true;
+      let release: (() => void) | undefined;
       try {
+        // Nested requests must reach the recursion guard without waiting for their parent.
+        if ((Number(req.depth) || 0) < 1 && req.dryRun !== true) {
+          release = await workspaces.acquire(req.cwd);
+          if (signal.aborted) return;
+        }
         if (autoOn || wantsRoles) {
           const readiness =
             deps.readiness ??
@@ -165,6 +173,8 @@ export async function startDaemon(opts: DaemonOptions): Promise<{ close(): Promi
         send({ type: "result", result });
       } catch (e) {
         send({ type: "error", message: e instanceof Error ? e.message : String(e) });
+      } finally {
+        release?.();
       }
     } else {
       send({ type: "error", message: "unknown request type" });
