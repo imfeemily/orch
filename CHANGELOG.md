@@ -4,6 +4,7 @@ All notable changes are listed here. Add user-visible changes under **Unreleased
 
 ## Unreleased
 
+- Archive legacy state and usage in SQLite with private backups via orch migrate.
 - Use explicit native session IDs for optional continuation and retain daemon ownership while background work drains.
 - Opt into adaptive default routing from local attempt outcomes with an explanation in job history.
 - Monitor recent background jobs through a read-only loopback dashboard.

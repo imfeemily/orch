@@ -116,6 +116,10 @@ export async function startDaemon(opts: DaemonOptions): Promise<{ close(): Promi
     if (closing && (req.type === "run" || req.type === "rollback")) {
       return send({ type: "error", message: "Daemon is draining active jobs" });
     }
+    if (req.type === "migrate") {
+      if (pending.size) throw new Error("Wait for running jobs before migration");
+      return send({ type: "migrated", counts: jobs().migrate(dirname(sockPath)) });
+    }
     if (req.type === "rollback") {
       const job = jobs().read(req.id);
       if (req.cwd !== job.cwd) throw new Error("Run from the original directory");

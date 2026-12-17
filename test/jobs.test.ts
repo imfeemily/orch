@@ -34,3 +34,17 @@ it("cancels queued requests without starting the provider", () => {
   expect(jobs.read(job.id).status).toBe("cancelled");
   jobs.close();
 });
+
+it("imports legacy metadata once, preserves the original and makes a private backup", async () => {
+  const {readFileSync, writeFileSync, statSync} = await import("node:fs");
+  const cwd = mkdtempSync(join(tmpdir(), "orch-migrate-"));
+  const raw = JSON.stringify({jobs:[{agent:"codex",status:"ok",at:1,promptPreview:"secret=hidden"}],cooldowns:{}});
+  writeFileSync(join(cwd,"state.json"),raw);
+  writeFileSync(join(cwd,"usage.jsonl"),'{"agent":"codex","at":1}\n');
+  const jobs = new Jobs(join(cwd,"orch.db"));
+  expect(jobs.migrate(cwd)).toEqual({jobs:1,usage:1});
+  expect(jobs.migrate(cwd)).toEqual({jobs:0,usage:0});
+  expect(readFileSync(join(cwd,"state.json"),"utf8")).toBe(raw);
+  expect(statSync(join(cwd,"legacy-backup","state.json")).mode & 0o777).toBe(0o600);
+  jobs.close();
+});

@@ -1,4 +1,5 @@
 export const USAGE = `usage:
+  orch migrate                    archive legacy state and usage once
   orch ui                         local read-only job dashboard
   orch workflow NAME <task>       run approved roles and checks from workflows.json
   orch diff ID                    preview a --checkpoint job patch

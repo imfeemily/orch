@@ -25,12 +25,14 @@ export type Request =
       only?: AgentName;
     }
   | { type: "rollback"; id: string; cwd: string; apply: boolean }
+  | { type: "migrate" }
   | { type: "jobs" }
   | { type: "inspect" | "cancel"; id: string }
   | { type: "status" }
   | { type: "shutdown" };
 
 export type Message =
+  | { type: "migrated"; counts: { jobs: number; usage: number } }
   | { type: "diff"; text: string }
   | { type: "jobs"; jobs: import("./jobs.js").Job[] }
   | { type: "chunk"; text: string }

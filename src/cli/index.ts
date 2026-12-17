@@ -108,6 +108,13 @@ async function main(): Promise<number> {
       console.log(cmd.apply ? "Reversed tracked edits" : reply.text);
       return 0;
     }
+    case "migrate": {
+      await connectOrStart(sock);
+      const reply = await sendRequest(sock, { type: "migrate" }, () => {});
+      if (reply.type !== "migrated") throw new Error(reply.type === "error" ? reply.message : "Restart daemon");
+      console.log(JSON.stringify(reply.counts));
+      return 0;
+    }
     case "ui": {
       await connectOrStart(sock);
       const list = async () => {

@@ -1,7 +1,8 @@
 import { redact } from "../core/redact.js";
 import { randomUUID, createHash } from "node:crypto";
 import { createRequire } from "node:module";
-import { realpathSync } from "node:fs";
+import { join } from "node:path";
+import { realpathSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import type { DatabaseSync } from "node:sqlite";
 import type { AttemptEvent } from "../core/providers.js";
 import type { AgentName, TaskResult } from "../core/types.js";
@@ -35,12 +36,40 @@ export class Jobs {
         id TEXT PRIMARY KEY, request TEXT UNIQUE, digest TEXT, session TEXT, parent TEXT,
         created INTEGER, cwd TEXT, prompt TEXT, status TEXT, output TEXT, agent TEXT
       );
+      CREATE TABLE IF NOT EXISTS legacy (source TEXT, position INTEGER, data TEXT, PRIMARY KEY(source,position));
+      CREATE TABLE IF NOT EXISTS migrations (name TEXT PRIMARY KEY);
       CREATE TABLE IF NOT EXISTS routes (job TEXT PRIMARY KEY, reason TEXT);
       CREATE TABLE IF NOT EXISTS checkpoints (job TEXT PRIMARY KEY, base TEXT, digest TEXT);
       CREATE TABLE IF NOT EXISTS events (job TEXT, data TEXT);
       CREATE INDEX IF NOT EXISTS by_job ON events(job);
       UPDATE jobs SET status='interrupted' WHERE status IN ('queued','running','cancelling');
     `);
+  }
+
+  migrate(home: string) {
+    if (this.db.prepare("SELECT name FROM migrations WHERE name='legacy'").get()) return { jobs: 0, usage: 0 };
+    const backup = join(home, "legacy-backup");
+    const files = ["state.json", "usage.jsonl"].filter(name => existsSync(join(home, name)));
+    if (!files.length) throw new Error("No legacy data found");
+    const data = new Map(files.map(name => [name, readFileSync(join(home, name), "utf8")]));
+    const state = JSON.parse(data.get("state.json") ?? "{}");
+    const jobs = state.jobs ?? [];
+    if (!Array.isArray(jobs)) throw new Error("Invalid legacy jobs");
+    const usage = (data.get("usage.jsonl") ?? "").split("\n").filter(line => line.trim()).map(line => JSON.parse(line));
+    mkdirSync(backup, { mode: 0o700 });
+    for (const [name, contents] of data) writeFileSync(join(backup, name), contents, { flag: "wx", mode: 0o600 });
+    this.db.exec("BEGIN IMMEDIATE");
+    try {
+      const insert = this.db.prepare("INSERT INTO legacy VALUES(?,?,?)");
+      jobs.forEach((entry, i) => insert.run("jobs", i, JSON.stringify(entry)));
+      usage.forEach((entry, i) => insert.run("usage", i, JSON.stringify(entry)));
+      insert.run("cooldowns", 0, JSON.stringify(state.cooldowns ?? {}));
+      this.db.exec("INSERT INTO migrations VALUES('legacy'); COMMIT");
+      return { jobs: jobs.length, usage: usage.length };
+    } catch (error) {
+      this.db.exec("ROLLBACK");
+      throw error;
+    }
   }
 
   checkpoint(id: string, cp: {base: string; digest: string}) {
