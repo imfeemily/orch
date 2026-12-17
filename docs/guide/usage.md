@@ -145,3 +145,5 @@ Let existing jobs finish and run `orch daemon stop` before changing versions. Us
 Expand a job ID in the monitor to follow attempts, duration and reported tokens. MCP supports `orch_resume` with id, cwd and prompt, and `orch_cancel` with id and explicit confirm=true.
 
 After a plain failure, orch requests a bounded report covering completed work, pending items, constraints, decisions, failed approaches, tests and next action. It targets the returned provider session UUID with the standard summary templates when available. Treat the report as unverified.
+
+Queued clients can cancel immediately while another job owns the checkout. The next waiting client still waits for that owner.

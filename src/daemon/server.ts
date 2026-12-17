@@ -123,7 +123,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<{ close(): Promi
     if (req.type === "rollback") {
       const job = jobs().read(req.id);
       if (req.cwd !== job.cwd) throw new Error("Run from the original directory");
-      const release = await workspaces.acquire(job.cwd);
+      const release = await workspaces.acquire(job.cwd, signal);
       try {
         if (!signal.aborted) send({ type: "diff", text: await rollback(job.cwd, jobs().getCheckpoint(req.id), req.apply === true) });
       } finally {
@@ -196,7 +196,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<{ close(): Promi
       try {
         // Nested requests must reach the recursion guard without waiting for their parent.
         if ((Number(req.depth) || 0) < 1 && req.dryRun !== true) {
-          release = await workspaces.acquire(req.cwd);
+          release = await workspaces.acquire(req.cwd, signal);
           if (signal.aborted) {
             if (id) jobs().finish(id);
             return;

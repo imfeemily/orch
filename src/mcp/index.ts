@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
@@ -9,7 +10,7 @@ import { formatPlan, formatSelection } from "../core/plan-report.js";
 import { connectOrStart, sendRequest } from "../daemon/client.js";
 
 const sock = join(orchHome(), "sock");
-const server = new McpServer({ name: "orch", version: "0.1.0" });
+const server = new McpServer({ name: "orch", version: createRequire(import.meta.url)("../../package.json").version });
 
 const text = (t: string, isError = false) => ({
   content: [{ type: "text" as const, text: t }],

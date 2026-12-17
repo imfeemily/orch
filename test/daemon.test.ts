@@ -460,3 +460,33 @@ it("prevents old daemons from treating workflow or background requests as ordina
     expect(received).toEqual(["submit", "submit", "run"]);
   } finally { legacy.close(); }
 });
+
+it("reports a queued cancellation before the running agent finishes", async () => {
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  const calls: string[] = [];
+  const s = setup(async (...args) => {
+    calls.push(args[2]);
+    await gate;
+    return okRun(...args);
+  });
+  closers.push((await startDaemon(s)).close);
+  const submit = (prompt: string) => sendRequest(s.sockPath,
+    { type: "run", background: true, cwd: s.dir, prompt, depth: 0 }, () => {});
+  try {
+    await submit("first");
+    await expect.poll(() => calls.length).toBe(1);
+    const second = await submit("second");
+    if (second.type !== "jobs") throw new Error("Expected receipt");
+    const id = second.jobs[0].id;
+    await submit("third");
+    await sendRequest(s.sockPath, { type: "cancel", id }, () => {});
+    await expect.poll(() => sendRequest(s.sockPath, { type: "inspect", id }, () => {}), { timeout: 500 })
+      .toMatchObject({ jobs: [{ status: "cancelled" }] });
+    expect(calls).toEqual(["first"]);
+  } finally {
+    release();
+  }
+  await expect.poll(() => calls.length).toBe(2);
+  expect(calls).toEqual(["first", "third"]);
+});

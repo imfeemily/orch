@@ -1,4 +1,4 @@
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -45,6 +45,7 @@ describe("mcp server", () => {
     await client.connect(transport);
     closers.push(() => client.close());
 
+    expect(client.getServerVersion()?.version).toBe(JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version);
     const tools = await client.listTools();
     expect(tools.tools.map((t) => t.name).sort()).toEqual(["orch_cancel", "orch_inspect", "orch_jobs", "orch_resume", "orch_run", "orch_status"]);
     const prompts = await client.listPrompts();

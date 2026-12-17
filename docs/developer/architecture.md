@@ -103,3 +103,5 @@ Workflow definitions come from the daemon home and require an approved canonical
 A client sends background and workflow runs as `submit` on the wire. This makes legacy daemons reject the message before starting an ordinary task.
 
 Structured handoff reports use bounded allowlisted string arrays with a fallback for older text summaries. When a session UUID is available it replaces the default last-session selector for summary calls.
+
+Abort signals remove waiting clients from the FIFO without releasing the active slot.
