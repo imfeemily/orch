@@ -37,6 +37,7 @@ jobs:
       - run: npm run docs:build
         env:
           DOCS_BASE: /${{ github.event.repository.name }}/
+      - run: echo "$GITHUB_SHA" > docs/.vitepress/dist/revision.txt
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
@@ -51,3 +52,26 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+
+  verify:
+    needs: deploy
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Check public revision and both home pages
+        run: |
+          set -euo pipefail
+          base=https://imfeemily.github.io/orch
+          for i in {1..15}; do
+            if [[ "$(curl -fsSL --max-time 10 "$base/revision.txt?sha=$GITHUB_SHA")" == "$GITHUB_SHA" ]]; then
+              for page in "" th/; do
+                curl -fsSL --retry 3 --max-time 15 "$base/$page" -o index.html
+                grep -qi '<title>.*orch' index.html
+              done
+              echo "Verified $base/ and $base/th/ at $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::Public Pages revision does not match $GITHUB_SHA"
+          exit 1

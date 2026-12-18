@@ -4,6 +4,8 @@ All notable changes are listed here. Add user-visible changes under **Unreleased
 
 ## Unreleased
 
+- Verify public Pages deployments and preview GitHub Release archives before optional token-free npm publishing.
+
 - Assign Claude, Codex or four external CLI workers per workflow step. Preview or switch the first worker from CLI and MCP. Verify staged changes before optional branch delivery.
 
 ## 1.1.0 (2026-12-18)

@@ -1,0 +1,70 @@
+name: npm release
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing GitHub Release tag (vX.Y.Z)
+        type: string
+        required: true
+      publish:
+        description: Publish this verified release as latest on npm
+        type: boolean
+        default: false
+permissions:
+  contents: read
+env:
+  TAG: ${{ inputs.tag }}
+concurrency: npm-release
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Verify GitHub Release and preview npm publication
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          file="claude-codex-orch-${TAG#v}.tgz"
+          gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p "$file" -p SHA256SUMS
+          test "$(sha256sum "$file")" = "$(cat SHA256SUMS)"
+          tar -xOf "$file" package/package.json | jq -e --arg version "${TAG#v}" '.name == "claude-codex-orch" and .version == $version'
+          npm publish "./$file" --dry-run --ignore-scripts --access public --registry=https://registry.npmjs.org
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified
+          path: |
+            *.tgz
+            SHA256SUMS
+  publish:
+    needs: verify
+    if: inputs.publish && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified
+      - name: Publish with npm trusted publishing
+        run: |
+          set -euo pipefail
+          file="claude-codex-orch-${TAG#v}.tgz"
+          test "$(sha256sum "$file")" = "$(cat SHA256SUMS)"
+          latest=$(npm view claude-codex-orch version)
+          test "$latest" != "${TAG#v}"
+          test "$(printf '%s\n' "$latest" "${TAG#v}" | sort -V | tail -1)" = "${TAG#v}"
+          npm publish "./$file" --ignore-scripts --access public --provenance --registry=https://registry.npmjs.org
+          for i in {1..10}; do
+            if [[ "$(npm view claude-codex-orch@latest version --prefer-online)" == "${TAG#v}" ]]; then exit 0; fi
+            sleep 6
+          done
+          exit 1
