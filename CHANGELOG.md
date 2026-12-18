@@ -4,7 +4,10 @@ All notable changes are listed here. Add user-visible changes under **Unreleased
 
 ## Unreleased
 
+## 1.1.0 (2026-12-18)
+
 - Prefer Codex for artwork, development and tests, and Claude for architecture, review and security. Detect Thai and English artwork requests and pass generated file paths to later roles.
+
 ## 1.0.0 (2026-12-17)
 
 - Cancel queued jobs immediately without disturbing active work. Report the installed version in the MCP handshake.

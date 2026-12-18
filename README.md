@@ -8,18 +8,14 @@
 
 **ภาษาไทย** · [เริ่มต้นใช้งาน](docs/th/guide/getting-started.md) · [คู่มือคำสั่งและตัวอย่าง](docs/th/guide/usage.md) · [เชื่อมต่อแอปและ IDE](docs/th/guide/editors.md) · [ตั้งค่า](docs/th/guide/configuration.md)
 
-## Install v1.0.0
+## Install v1.1.0
 
 Use macOS or Linux with Git, npm and **Node.js 22.13+** for the full feature set. Foreground runs also support Node.js 20. Install and sign in to both `claude` and `codex` on the machine that runs orch if you want failover.
 
-If upgrading, let active tasks finish and run `orch daemon stop` with the old CLI first. Build the pinned release and install its compiled package from a directory outside your project.
+If upgrading, let active tasks finish and run `orch daemon stop` with the old CLI first. Install the compiled package from GitHub Releases.
 
 ```bash
-git clone --depth 1 --branch v1.0.0 https://github.com/imfeemily/orch.git orch-1.0.0
-cd orch-1.0.0
-npm ci
-npm pack
-npm install -g ./claude-codex-orch-1.0.0.tgz
+npm install -g https://github.com/imfeemily/orch/releases/download/v1.1.0/claude-codex-orch-1.1.0.tgz
 orch init
 orch status
 ```
@@ -59,11 +55,11 @@ orch usage --since 7d --by role
 
 [Roles and teams](docs/guide/roles.md) · [Full command guide](docs/guide/usage.md)
 
-## Artwork and role defaults on main
+## Artwork and role defaults
 
 Codex handles images, implementation and tests. Claude handles architecture, code review and security. For artwork alone, try `orch run --role designer "สร้างภาพประกอบสำหรับร้านกาแฟ"`. For a mixed task, preview `orch explain "Create a logo and add it to the header"`, then use `orch run --auto --require-codex` with the same prompt. [Role defaults and overrides](docs/guide/roles.md)
 
-These defaults are newer than the v1.0.0 tag. To try them, use the install steps above with `--branch main` and restart the daemon.
+Existing role overrides in your configuration take precedence. Restart your MCP client after upgrading.
 
 ## Connect Claude Code or Codex
 

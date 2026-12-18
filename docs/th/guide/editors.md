@@ -2,7 +2,7 @@
 
 orch ใช้ได้จากทุกแอปที่รองรับ MCP (Model Context Protocol) ไม่ต้องผ่านบรรทัดคำสั่ง: **VS Code + Copilot** (agent mode), **Cursor** และ **Claude Desktop** แอปจะเปิด `orch-mcp` เอง และได้เครื่องมือ `orch_run`, `orch_status` กับ prompt สำเร็จรูปสามอัน คุณไม่ต้องรัน `orch` ด้วยมือ
 
-ติดตั้ง orch ก่อน (`npm install -g claude-codex-orch`) แล้วเพิ่มเข้าแอป
+[ติดตั้ง orch](./getting-started.md) ก่อนเชื่อมต่อแอป
 
 ## คำสั่งเดียว
 

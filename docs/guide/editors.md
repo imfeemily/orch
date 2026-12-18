@@ -2,7 +2,7 @@
 
 orch works from any app that supports MCP (Model Context Protocol), not only from the command line: **VS Code with Copilot** (agent mode), **Cursor**, and **Claude Desktop**. The app starts `orch-mcp` itself and gets the `orch_run` and `orch_status` tools plus three ready-made prompts. You do not run `orch` by hand.
 
-Install orch first (`npm install -g claude-codex-orch`), then add it to your app.
+Follow the [installation guide](./getting-started.md) before connecting an editor.
 
 ## One command
 
