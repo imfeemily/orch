@@ -59,10 +59,16 @@ jobs:
           set -euo pipefail
           file="claude-codex-orch-${TAG#v}.tgz"
           test "$(sha256sum "$file")" = "$(cat SHA256SUMS)"
+          trap 'echo "::error::Registry check failed on line $LINENO"' ERR
           latest=$(npm view claude-codex-orch version)
           test "$latest" != "${TAG#v}"
           test "$(printf '%s\n' "$latest" "${TAG#v}" | sort -V | tail -1)" = "${TAG#v}"
-          npm publish "./$file" --ignore-scripts --access public --provenance --registry=https://registry.npmjs.org
+          tar -xOf "$file" package/package.json > package.json
+          if ! npm publish "./$file" --ignore-scripts --access public --provenance --registry=https://registry.npmjs.org 2>publish.log; then
+            cat publish.log >&2
+            grep '^npm error ' publish.log | head -8 | sed -E 's|https?://[^ ]+|[url]|g; s/^/::error::/' || true
+            exit 1
+          fi
           for i in {1..10}; do
             if [[ "$(npm view claude-codex-orch@latest version --prefer-online)" == "${TAG#v}" ]]; then exit 0; fi
             sleep 6
