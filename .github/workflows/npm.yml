@@ -6,6 +6,10 @@ on:
         description: Existing GitHub Release tag (vX.Y.Z)
         type: string
         required: true
+      stage:
+        description: Submit for npm owner approval instead of direct publication
+        type: boolean
+        default: false
       publish:
         description: Publish this verified release as latest on npm
         type: boolean
@@ -42,7 +46,7 @@ jobs:
             SHA256SUMS
   publish:
     needs: verify
-    if: inputs.publish && github.ref == 'refs/heads/main'
+    if: (inputs.publish || inputs.stage) && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -55,6 +59,8 @@ jobs:
         with:
           name: verified
       - name: Publish with npm trusted publishing
+        env:
+          STAGE: ${{ inputs.stage }}
         run: |
           set -euo pipefail
           file="claude-codex-orch-${TAG#v}.tgz"
@@ -64,7 +70,15 @@ jobs:
           test "$latest" != "${TAG#v}"
           test "$(printf '%s\n' "$latest" "${TAG#v}" | sort -V | tail -1)" = "${TAG#v}"
           tar -xOf "$file" package/package.json > package.json
-          if ! npm publish "./$file" --ignore-scripts --access public --provenance --registry=https://registry.npmjs.org 2>publish.log; then
+          if [[ "$STAGE" == true ]]; then
+            if npm stage publish "./$file" --ignore-scripts --access public --provenance --registry=https://registry.npmjs.org 2>publish.log; then
+              echo "::notice::Submitted $TAG for npm owner approval"
+              exit 0
+            fi
+          elif ! npm publish "./$file" --ignore-scripts --access public --provenance --registry=https://registry.npmjs.org 2>publish.log; then
+            failed=true
+          fi
+          if [[ "$STAGE" == true || "${failed:-false}" == true ]]; then
             cat publish.log >&2
             grep '^npm error ' publish.log | head -8 | sed -E 's|https?://[^ ]+|[url]|g; s/^/::error::/' || true
             exit 1

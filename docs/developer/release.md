@@ -35,3 +35,5 @@ For the first release containing durable jobs, use Node 22.13+ and a disposable 
 Before tagging, verify provider-specific native resume and summary syntax against supported CLI releases in an authorized manual session. Automated tests must keep using fakes. Check availability of node:sqlite on each platform. A development branch and a package dry run do not publish a release.
 
 For a tagged release, run the Package release workflow on main with the existing tag (for example `v1.1.0`). It tests and packs that tag with read access, then publishes the archive and SHA256SUMS in a separate job. npm publication is independent.
+
+For stage-only trusted publishers, run `gh workflow run npm.yml --ref main -f tag=v1.1.0 -f stage=true` with your tag. Staging takes precedence over direct publication. Approve the staged version in npm and verify latest separately.
