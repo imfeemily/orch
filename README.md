@@ -1,22 +1,18 @@
-# claude-codex-orch
+# orch · Claude Code + Codex
 
 ![orch: one task, two coding agents](https://raw.githubusercontent.com/imfeemily/orch/main/docs/public/img/hero.jpg)
 
-A local daemon, CLI (`orch`) and MCP server that routes coding tasks to
-**Claude Code** or **Codex** and fails over to the other one when the first hits
-a rate limit or fails. Start from either tool; orch picks the agent, remembers
-cooldowns, and hands the work over (original prompt + `git diff` + a summary
-from the first agent when it can still answer).
+**orch** runs coding tasks in your local checkout through Claude Code or Codex. Start from the terminal or an MCP client. If the selected agent fails or hits a usage limit, orch can hand the task to the other agent once, including the original prompt and Git context.
 
-Documentation: https://imfeemily.github.io/orch/ (guides in English and Thai, developer guide, reference); sources in [docs/](docs/). Thai quick start: [docs/th/guide/getting-started.md](docs/th/guide/getting-started.md).
+[Documentation](https://imfeemily.github.io/orch/) · [CLI guide](docs/guide/usage.md) · [Configuration](docs/guide/configuration.md) · [Changelog](CHANGELOG.md)
 
-## Requirements
+**ภาษาไทย** · [เริ่มต้นใช้งาน](docs/th/guide/getting-started.md) · [คู่มือคำสั่งและตัวอย่าง](docs/th/guide/usage.md) · [เชื่อมต่อแอปและ IDE](docs/th/guide/editors.md) · [ตั้งค่า](docs/th/guide/configuration.md)
 
-- Node.js 22.13 or newer for all features (Node.js 20 supports foreground tasks)
-- `claude` (Claude Code) and `codex` installed and logged in on the same machine
-- macOS or Linux (unix domain socket)
+## Install v1.0.0
 
-## Install
+Use macOS or Linux with Git, npm and **Node.js 22.13+** for the full feature set. Foreground runs also support Node.js 20. Install and sign in to both `claude` and `codex` on the machine that runs orch if you want failover.
+
+If upgrading, let active tasks finish and run `orch daemon stop` with the old CLI first. Build the pinned release and install its compiled package from a directory outside your project.
 
 ```bash
 git clone --depth 1 --branch v1.0.0 https://github.com/imfeemily/orch.git orch-1.0.0
@@ -24,153 +20,188 @@ cd orch-1.0.0
 npm ci
 npm pack
 npm install -g ./claude-codex-orch-1.0.0.tgz
-orch init            # creates ~/.orch/config.yaml if it does not exist
+orch init
+orch status
 ```
 
-## Use
+`orch init` preserves an existing config. The daemon starts on demand. An agent marked `available` has no recorded cooldown. Check login separately in each provider CLI.
+
+**Upgrading from 0.4?** Keep your existing `ORCH_HOME`. When idle, optionally run `orch migrate` to back up legacy state and usage in `legacy-backup/` and archive them in SQLite once. The original files remain active. [Upgrade guide](docs/guide/usage.md#upgrade-from-04)
+
+## Try it in a real project
+
+Switch from the orch source directory to your own Git checkout. Start with a plan that makes no model calls.
 
 ```bash
-orch run "add a health check endpoint"       # runs in the current directory
-orch run --cwd ~/code/app "fix the failing test"
-orch status                                  # cooldowns + recent jobs
-orch usage --since 7d --by model             # token usage from the ledger
-orch daemon stop                             # also required after editing config.yaml
+cd ~/Projects/my-shop
+git status --short
+orch explain "Fix duplicate orders when a customer clicks twice"
+orch run --team standard --dry-run "Prevent duplicate orders and add a regression test"
 ```
 
-The daemon starts on demand. State (cooldowns, last 50 jobs) lives in
-`~/.orch/state.json`; set `ORCH_HOME` to use another directory.
-
-### How it works
-
-![architecture](https://raw.githubusercontent.com/imfeemily/orch/main/docs/public/img/architecture.svg)
-
-Clients talk to one local daemon; the router picks the agent, model and tier; the runner starts the real `claude` or `codex` command. If an agent hits a limit, orch hands the task to the other one ([failover diagram](https://raw.githubusercontent.com/imfeemily/orch/main/docs/public/img/failover.svg), [roles diagram](https://raw.githubusercontent.com/imfeemily/orch/main/docs/public/img/roles.svg)).
-
-### Call it from Claude Code and Codex (MCP)
+The built-in `standard` team runs **developer → tester → reviewer**. Remove `--dry-run` when you are ready for the agents to edit files and spend tokens.
 
 ```bash
+orch run --team standard "Prevent duplicate orders and add a regression test"
+git diff
+orch usage --since 7d --by role
+```
+
+| Goal | Command |
+| --- | --- |
+| Let routing rules choose a provider | `orch run "Add a health check endpoint"` |
+| Work in another project | `orch run --cwd ~/code/app "Fix the failing test"` |
+| Plan roles from keywords | `orch run --auto --dry-run "Add tests for checkout"` |
+| Ask for a review | `orch run --role reviewer "Review the current diff"` |
+| Run selected roles in order | `orch run --roles developer,tester --sequential "Fix cart totals"` |
+| Pin one provider and disable failover | `orch run --only codex "Fix the parser"` or `orch run --only claude "Review the parser"` |
+| Inspect usage by model | `orch usage --since 7d --by model` |
+
+[Roles and teams](docs/guide/roles.md) · [Full command guide](docs/guide/usage.md)
+
+## Connect Claude Code or Codex
+
+Run the command for your client from the project directory. Make sure the client can find `orch-mcp` on its PATH.
+
+```bash
+# Claude Code
 claude mcp add orch -- orch-mcp
+claude mcp list
+
+# OpenAI Codex CLI
 codex mcp add orch -- orch-mcp
+codex mcp list
 ```
 
-If your Codex version has no `codex mcp add`, add to `~/.codex/config.toml`:
+For Claude Desktop, VS Code or Cursor, preview the entry with `orch mcp-config claude-desktop` and add it with `orch mcp-config claude-desktop --write`. Substitute `vscode` or `cursor` as needed, then restart the client. [Editor setup](docs/guide/editors.md)
 
-```toml
-[mcp_servers.orch]
-command = "orch-mcp"
-tool_timeout_sec = 1800   # Codex's default tool timeout is short; real tasks take minutes
+`orch-mcp` uses local stdio. ChatGPT in a browser cannot connect directly to this executable. The dashboard URL is for viewing jobs only.
+
+Try this first in a connected client, replacing the path with your project's absolute path.
+
+> เรียก orch_status แล้วใช้ orch_run โดยกำหนด cwd เป็น /Users/emily/Projects/my-shop, team เป็น standard และ dryRun เป็น true เพื่อวางแผนแก้ปัญหาสั่งซื้อซ้ำ สรุปแผนเป็นภาษาไทย ยังไม่ต้องแก้ไฟล์
+
+| MCP tool | Purpose |
+| --- | --- |
+| `orch_status` | Read cooldowns and recent task history. |
+| `orch_run` | Run a prompt in `cwd`. Set `background: true` to receive a job ID. |
+| `orch_jobs` | List recent background jobs. |
+| `orch_inspect` | Read a job by `id`, including its prompt, attempts and output. |
+| `orch_resume` | Start a new turn with `id`, `cwd` and `prompt` in the original directory. |
+| `orch_cancel` | Request cancellation with `id` and `confirm: true` after user confirmation. |
+
+## Background jobs and sessions
+
+Foreground work is cancelled when the client disconnects. Use `--background` to close the terminal while the daemon continues running.
+
+```bash
+JOB_ID=$(orch run --background --request-id shop-42 "Review cart totals")
+orch jobs
+orch logs "$JOB_ID"
+orch attach "$JOB_ID"
 ```
 
-Tools include `orch_run`, `orch_status`, `orch_jobs`, `orch_inspect`, `orch_resume` and `orch_cancel`.
+- **Retry safely.** Resending the same request with the same optional key returns the existing ID. Use a new key for different input.
+- **Continue.** From the same directory, run `orch continue "$JOB_ID" "Add regression tests"`. This creates a new background job with excerpts from up to four prior turns. Reapply any role or provider options. Use `--native` with standard provider arguments to reuse a recorded session UUID when the same provider is selected.
+- **Cancel.** Run `orch cancel "$JOB_ID"`. A queued job leaves the queue immediately. Closing `orch attach` only stops monitoring.
+- **Recover.** A crash leaves unfinished jobs marked `interrupted` when the database reopens. Check for surviving processes and inspect Git before using `orch resume "$JOB_ID"`. Work is never replayed automatically.
+- **Monitor.** Run `orch ui` and open the private loopback URL it prints. Search the latest 100 background jobs, filter by status and expand a job ID for attempt durations and reported tokens. Ctrl+C stops the monitor.
 
-## How it works
+## Guarded rollback
 
-1. **Route**: rules in `config.yaml` (regex on the prompt) pick an agent; otherwise `defaultAgent`.
-   An agent in cooldown is skipped.
-2. **Run**: the agent is started headless (`claude -p`, `codex exec`) in the target directory.
-3. **Fail over once**: on a non-zero exit, orch hands the task to the other agent.
-   Only a rate-limit match (see `limitPatterns`) puts the first agent on cooldown.
-   If the limit message says when it resets (for example "try again at 10:05 PM"),
-   that time is used; otherwise `defaultCooldownSec` (1 hour by default).
-   A "not logged in" error (see `authPatterns`) is reported with the fix
-   (`claude` then `/login`, or `codex login`) and does not set a cooldown.
-4. **Hand over cheaply**: the second agent gets the original prompt plus
-   `git status`; the diff is inlined only when small (4000 chars), otherwise
-   just `git diff --stat` and the agent reads files itself. A summary from the
-   first agent is requested only after a plain failure, never after a limit or
-   login error (a resumed session cannot answer then).
-5. **Guard**: an agent started by orch cannot call orch again (`ORCH_DEPTH`).
-   Cancelling the call stops the running agent.
+Start at a clean Git root. A checkpoint job runs in the background.
 
-## Configuration (`~/.orch/config.yaml`)
+```bash
+JOB_ID=$(orch run --checkpoint "Refactor the existing price calculator")
+orch attach "$JOB_ID"
+orch diff "$JOB_ID"
+orch rollback "$JOB_ID" --dry-run
+```
+
+After reviewing the patch, use `orch rollback "$JOB_ID" --apply` in the same directory to reverse it. Only unchanged, unstaged edits to tracked text files qualify. The daemon checks HEAD and the final patch hash again. New, deleted, staged, binary or subsequently changed files may prevent reversal. Ignored files are outside this protection. Keep a Git backup and stop external writers first.
+
+## Workflows with verification
+
+For a trusted project, save a named workflow in `~/.orch/workflows.json`. Replace `cwd` with the project's exact absolute path and choose checks that exist in that project.
+
+```json
+{
+  "feature": {
+    "cwd": "/Users/emily/Projects/my-shop",
+    "steps": ["architecture", "developer"],
+    "checks": [["npm", "run", "build"], ["npm", "test"]],
+    "repairs": 2,
+    "maxTokens": 50000
+  }
+}
+```
+
+From that directory, run `orch workflow feature "Prevent duplicate orders"`. Roles run sequentially. Each check has a two-minute timeout. A failed check sends feedback to the last role for up to the configured number of repairs (0–3). Choose a final role that can edit files.
+
+A successful check means the command exited with zero. Configure the test runner to fail if it finds no tests. The optional token threshold applies between roles and cannot cap an individual call. Missing usage stops a budgeted workflow. Keep workflow definitions outside the repository and review scripts that agents can modify.
+
+## Routing and failover
+
+![Local daemon, clients and providers](https://raw.githubusercontent.com/imfeemily/orch/main/docs/public/img/architecture.svg)
+
+1. **Queue.** One daemon queues independent runs in the same Git checkout, including subdirectories. Separate checkouts can run concurrently. Outside Git, the key is the resolved working directory. Parallel roles within a team retain their own scheduling.
+2. **Route.** For plain tasks, the first matching regex in `config.yaml` selects a provider. Otherwise orch uses `defaultAgent`. Providers in cooldown are skipped.
+3. **Execute.** The daemon runs `claude -p` or `codex exec` in the target directory. `ORCH_DEPTH` prevents recursive delegation.
+4. **Hand off once.** If eligible, the other provider receives the prompt, observed Git status and a small diff or diff statistics. After an ordinary failure, orch also requests a bounded summary of decisions, pending work and tests. Treat these claims as unverified. Login and rate-limit failures skip that request.
+
+Only rate limits trigger cooldowns. The daemon uses a reported reset time when possible, otherwise the configured fallback (one hour by default). Pinned runs and roles requiring a specific provider can prevent failover.
+
+**Adaptive routing** is opt-in with `orch run --adaptive --no-auto "Fix the parser"`. It saves a background job and adjusts the default using up to 100 finished attempts in the same directory. Each provider needs at least five samples and a success-rate gap of ten percentage points. Rules and cooldowns still apply. See `orch logs JOB_ID` for the reasoning. CLI success does not establish code quality.
+
+[Failover diagram](docs/public/img/failover.svg) · [Role scheduling](docs/public/img/roles.svg) · [Architecture](docs/developer/architecture.md)
+
+## Configuration and privacy
+
+Edit `~/.orch/config.yaml` and run `orch daemon stop` to reload on the next command. Graceful shutdown waits for ongoing work. This example keeps the built-in JSON output templates and overrides routing only.
 
 ```yaml
 defaultAgent: claude
-agents:
-  claude:
-    command: claude
-    args: ["-p", "--", "{prompt}"]               # "--" so a prompt starting with "-" is not a flag
-    summaryArgs: ["-c", "-p", "--", "{prompt}"]  # asks the first agent for a handoff summary
-    defaultCooldownSec: 3600
-  codex:
-    command: codex
-    args: ["exec", "--", "{prompt}"]
-    summaryArgs: ["exec", "resume", "--last", "--", "{prompt}"]
-    defaultCooldownSec: 3600
 rules:
-  - match: "refactor|architecture|migrate|redesign"
-    agent: claude
-  - match: "typo|rename|quick|small fix|one-liner"
+  - match: "typo|rename|quick|small fix"
     agent: codex
+    effort: low
+    context: lean
+  - match: "refactor|architecture|redesign"
+    agent: claude
+    effort: high
 ```
 
-- Add permission or sandbox flags for an agent to its `args`.
-- **Pick a model per task type** (the biggest token saver: send small tasks to a small
-  model). Add `model` and/or `effort` to a rule; they apply only when that rule's agent
-  is used, not to the agent it fails over to (model names are not portable):
+Rules can also set a supported `model`. Model and effort choices are provider-specific. Set `timeoutSec` per agent to limit an individual invocation. See [example config](config.example.yaml) and [configuration guide](docs/guide/configuration.md).
 
-  ```yaml
-  rules:
-    - match: "typo|rename|quick|small fix|one-liner"
-      agent: codex
-      model: gpt-6-luna      # use a model your account offers (see /model in codex)
-      effort: low
-    - match: "refactor|architecture|migrate|redesign"
-      agent: claude
-      model: opus
-      effort: high
-  ```
+Set `ORCH_HOME` to change the default directory `~/.orch`.
 
-  The flags come from each agent's `modelArgs` / `effortArgs` templates
-  (defaults: Claude `--model` / `--effort`, Codex `-m` / `-c model_reasoning_effort=`).
-  `orch status` shows the model used for each job.
-- **Shrink the fixed context** of small tasks with a preset: add `context: lean` to a rule, or run `orch run --context lean "..."`. Presets skip user-level hooks, plugins and skills (about -48% cost on small Claude tasks in the benchmarks) and are off unless selected. See the Configuration page.
-- **Roles** split a task into developer, tester and reviewer steps (opt-in): `orch run --team standard "..."`, `--role reviewer`, `--dry-run` to see the plan first. Several roles cost several calls; see the Roles page. `--auto` (or `auto.enabled`) picks roles from the prompt with keyword rules and no model call, `orch explain "..."` shows why, and the `designer` role makes images through Codex after checking Codex is ready.
-- `limitPatterns` and `authPatterns` (regexes matched against stderr and the last
-  20 lines of stdout) can be overridden per agent if a real error is not detected.
-- Remove `summaryArgs` to disable the handoff summary.
+| File | Contents |
+| --- | --- |
+| `sock` | Local daemon socket, owner access only. |
+| `state.json` | Cooldowns and the last 50 task records, including prompt previews. |
+| `usage.jsonl` | Usage ledger for `orch usage`. |
+| `orch.db` | Persistent background prompts, results, sessions, events and migration archives. |
+
+**Trust only local clients you control.** Clients with socket access can run agents with your permissions and read saved jobs. Background history persists indefinitely. Secret masking is partial. Keep credentials out of prompts, outputs and diffs.
 
 ## Troubleshooting
 
-| Symptom | Cause and fix |
-|---|---|
-| `Failed to authenticate: OAuth session expired` | Open `claude`, run `/login`. |
-| `The '<model>' model is not supported when using Codex with a ChatGPT account` | Wrong model slug in `~/.codex/config.toml`. Pick one from `/model` inside `codex` and test with `codex exec -c model='"<slug>"' "say pong"`; the slug can differ from the display name. |
-| `You've hit your usage limit` | Real limit. orch puts that agent on cooldown and uses the other. Check `orch status`. |
-| `orch daemon did not start` | Run `node "$(npm root -g)/claude-codex-orch/dist/daemon/index.js"` in a terminal to see the error (often a typo in `config.yaml`). |
-| Config edits ignored | `orch daemon stop`; the next command restarts it. |
+| Symptom | What to check |
+| --- | --- |
+| Login or OAuth error | Run `/login` inside Claude Code or `codex login`. |
+| Unsupported model | Pick a model available to your account and check provider configuration. |
+| Missing `node:sqlite` or unknown request type | Stop the old daemon and restart under Node.js 22.13+. |
+| Daemon fails to start | Run `node "$(npm root -g)/claude-codex-orch/dist/daemon/index.js"` to inspect startup errors. |
 
-## Security
-
-The daemon listens on `~/.orch/sock` (mode 0600, owner only). Agents run with
-your permissions, so anything that can talk to the socket can run agents as you.
+[More troubleshooting](docs/guide/troubleshooting.md) · [คู่มือแก้ไขปัญหา](docs/th/guide/troubleshooting.md)
 
 ## Uninstall
 
+Remove the registrations you added, then uninstall the package. Keep your config and history until you have backed up anything you need.
+
 ```bash
 orch daemon stop
-npm uninstall -g claude-codex-orch
 claude mcp remove orch
-rm -rf ~/.orch            # also remove the [mcp_servers.orch] block from ~/.codex/config.toml
+codex mcp remove orch
+npm uninstall -g claude-codex-orch
 ```
-
-## Known limitations
-
-- Multi-byte characters can be garbled if split across output chunks.
-- `orch daemon stop` during a running task can remove the next daemon's socket.
-- No overall timeout on the main task run.
-- No Windows support.
-
-## Background jobs
-
-Use Node 22.13+ for SQLite features. Stop the old daemon before upgrading. Keep secrets out of background prompts and outputs because they persist under ORCH_HOME. Use only with trusted local clients.
-
-```bash
-orch run --background --request-id issue-42 "Review the parser"
-orch jobs
-orch attach JOB_ID
-orch continue JOB_ID "Add regression tests"
-orch ui
-```
-
-See [usage](docs/guide/usage.md) for migration, adaptive routing, guarded rollback and verification workflows. [ภาษาไทย](docs/th/guide/usage.md)
