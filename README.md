@@ -142,7 +142,7 @@ A successful check means the command exited with zero. Configure the test runner
 
 ## Routing and failover
 
-![Local daemon, clients and providers](https://raw.githubusercontent.com/imfeemily/orch/main/docs/public/img/architecture.svg)
+![The CLI and orch-mcp connect to a local daemon that queues runs, selects Claude Code or Codex and stores job history](https://raw.githubusercontent.com/imfeemily/orch/main/docs/public/img/architecture.svg?v=1)
 
 1. **Queue.** One daemon queues independent runs in the same Git checkout, including subdirectories. Separate checkouts can run concurrently. Outside Git, the key is the resolved working directory. Parallel roles within a team retain their own scheduling.
 2. **Route.** For plain tasks, the first matching regex in `config.yaml` selects a provider. Otherwise orch uses `defaultAgent`. Providers in cooldown are skipped.

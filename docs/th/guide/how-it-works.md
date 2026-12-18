@@ -4,9 +4,11 @@ orch อยู่ระหว่างเครื่องมือของค
 
 ## สถาปัตยกรรม
 
-![client คุยกับ daemon ของ orch ผ่าน unix socket, router เลือกเอเจนต์ โมเดล และ tier, runner เปิด CLI ของ Claude หรือ Codex, ส่วน state กับ usage ledger อยู่ข้างๆ](/img/architecture.svg)
+![CLI และ orch-mcp เชื่อมกับ daemon ผ่าน Unix socket เพื่อจัดคิวงาน เลือกเอเจนต์ และเรียก Claude Code หรือ Codex](/img/architecture.svg)
 
-client ใดก็ได้ (เทอร์มินัล, Claude Code, Codex, VS Code, Cursor, Claude Desktop) ส่งงานไปที่ daemon ในเครื่องตัวเดียว **router** เลือกเอเจนต์ โมเดล และ tier จาก prompt และ rule ของคุณ **runner** เปิดคำสั่ง `claude` หรือ `codex` จริง **state** จำเวลา cooldown และ **usage ledger** บันทึกโทเค่น `orch usage` จึงบอกได้ว่าแต่ละเอเจนต์ โมเดล และ role ใช้ไปเท่าไร
+ใน Terminal คุณเรียก `orch` ได้โดยตรง ส่วนแอปที่รองรับ MCP เช่น Claude Code, Codex และโปรแกรมแก้ไขโค้ด จะคุยกับ `orch-mcp` ผ่าน stdio ทั้งสองทางเชื่อมกับ daemon ตัวเดียวกันผ่าน Unix socket เส้นประแสดงว่า `orch ui` อ่านสถานะงานได้โดยไม่ส่งงานเข้าคิว
+
+daemon จัดคิวงานแยกตาม Git checkout แต่ละครั้งที่เรียกเอเจนต์ router จะเลือกผู้ให้บริการ แล้ว adapter เรียก CLI ของผู้ให้บริการนั้น ระบบเก็บ cooldown และงานล่าสุดใน `state.json` บันทึกการใช้โทเคนใน `usage.jsonl` และเก็บงานเบื้องหลังกับประวัติ session ใน `orch.db`
 
 ## Failover
 
