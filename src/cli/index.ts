@@ -20,6 +20,28 @@ async function main(): Promise<number> {
   const sock = join(orchHome(), "sock");
 
   switch (cmd.name) {
+    case "worker": {
+      if (Number(process.env.ORCH_DEPTH)) throw new Error("Nested worker setup is disabled");
+      const dir = join(orchHome(), "workers");
+      mkdirSync(dir, { recursive: true });
+      const path = join(dir, cmd.worker + ".json");
+      writeFileSync(path, JSON.stringify(cmd.argv) + "\n", { flag: "wx", mode: 0o600 });
+      console.log(path);
+      return 0;
+    }
+    case "setupWorkflow":
+    case "ship": {
+      if (Number(process.env.ORCH_DEPTH)) throw new Error("Nested workflow setup or shipping is disabled");
+      const { savePlan, loadPlan } = await import("../core/workflow-config.js");
+      const cwd = process.cwd();
+      if (cmd.name === "setupWorkflow") {
+        console.log(savePlan(orchHome(), cmd.workflow, cwd, cmd.steps, cmd.checks, loadConfig()));
+      } else {
+        const { ship } = await import("./ship.js");
+        await ship(cwd, loadPlan(orchHome(), cmd.workflow, cwd).checks, cmd.branch, cmd.message, cmd.push);
+      }
+      return 0;
+    }
     case "help":
       console.log(USAGE);
       return 0;
@@ -164,6 +186,7 @@ async function main(): Promise<number> {
           adaptive: cmd.adaptive,
           native: cmd.native,
           workflow: cmd.workflow,
+          startWith: cmd.startWith,
           requestId: cmd.requestId,
           parent: cmd.parent,
           prompt: cmd.prompt,

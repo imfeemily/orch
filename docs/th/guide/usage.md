@@ -181,3 +181,30 @@ orch run --team standard --dry-run "แก้ยอดรวมตอนชำ�
 คำสั่ง CLI หรือ MCP ปกติที่ขอสร้างหรือแก้รูปชัดเจนทั้งภาษาไทยและอังกฤษจะเลือก designer ได้แม้ไม่ได้เปิด auto งานภาพอย่างเดียวเรียก designer ครั้งเดียว งานผสมจะกันที่ให้ designer ก่อนเมื่อจำกัดจำนวน role แล้วส่งตำแหน่งไฟล์ที่สร้างจริงให้ขั้นถัดไป รูปอยู่ใน `.orch/runs/<runId>/assets/designer/` ใช้ `--require-codex` เพื่อหยุดงานผสมหากตรวจพบว่าทำภาพไม่ได้ตอนวางแผน
 
 ระบบเลือกจากคำสำคัญ หากคำสั่งกำกวมให้ระบุ `--role designer` ใช้ `--no-auto` เพื่อให้เลือกตามกฎปกติ หรือ `--only` เพื่อระบุเอเจนต์ การเลือก role หรือทีมเองมีผลก่อนเสมอ designer มีสิทธิ์เขียนไฟล์ในโปรเจกต์ จึงควรตรวจ diff หลังรัน
+
+## เลือก AI ให้แต่ละขั้น
+
+เริ่มที่โฟลเดอร์หลักของโปรเจกต์ ใช้ไฟล์ design ใน repo และเปลี่ยนคำสั่งตรวจให้ตรงกับโปรเจกต์ ตัวอย่างนี้ใช้ Claude และ Codex ที่รองรับในตัว
+
+```bash
+git switch -c feature/cart
+orch workflow cart --setup architecture=claude,developer=codex,tester=codex,reviewer=claude --check "npm run build" --check "npm test"
+orch workflow cart --dry-run
+orch workflow cart --start-with codex "ทำตาม docs/cart.md เพิ่มเทสต์กรณีตะกร้าว่าง ข้อมูลผิด และสั่งซื้อสำเร็จ"
+git status --short
+git add -- src/cart.ts test/cart.test.ts
+git diff --cached
+orch workflow cart --ship feature/cart "feat: implement cart" --push
+```
+
+ตรวจงานและเปลี่ยนชื่อไฟล์ก่อน stage เสมอ คำสั่ง --ship แยกจากการรัน AI และรัน checks ที่บันทึกไว้ซ้ำแม้ไม่ได้รัน AI มาก่อน ต้องมีงานที่ stage แล้ว ไม่มีไฟล์ค้างหรือไฟล์ untracked ระบบปฏิเสธ main, master, detached HEAD, branch ที่ชื่อไม่ตรง และการเปลี่ยนไฟล์ระหว่างตรวจ ตัด --push ออกเพื่อ commit ในเครื่อง การ push ไปยัง branch ชื่อเดิมบน origin ไม่ใช้ force หาก push ล้มเหลว commit ยังอยู่ในเครื่อง ใช้กับ repo ที่เชื่อถือได้และไม่มีใครแก้พร้อมกัน ตรวจสิทธิ์ของ worker และ scripts เพราะ agent และ hooks อาจเรียก Git เองได้
+
+ใช้ `--start-with` เพื่อเปลี่ยนเฉพาะขั้นแรก และ `--` ก่อนข้อความที่ขึ้นต้นเหมือน flag เรียก CLI จาก terminal ของ AI ตัวใดก็ได้ หรือเชื่อม `orch-mcp` แบบ stdio แล้วเรียก `orch_run` ตามนี้ เมื่อพร้อมรันให้เปลี่ยน dryRun เป็น false
+
+```json
+{"workflow":"cart","startWith":"cursor","cwd":"/absolute/project","prompt":"ทำตาม docs/cart.md พร้อมเพิ่มเทสต์","dryRun":true}
+```
+
+ดูตัวอย่างด้วย `orch mcp-config vscode` สำหรับ Copilot ใน VS Code, `orch mcp-config copilot` สำหรับ Copilot CLI, `orch mcp-config cursor` หรือ `orch mcp-config antigravity` ตรวจ path ตามเวอร์ชันก่อนเติม `--write` ส่วน Claude และ Codex ใช้ `claude mcp add orch -- orch-mcp` หรือ `codex mcp add orch -- orch-mcp` สำหรับ Grok ให้ใช้ client ที่เข้าถึง terminal หรือ stdio MCP ในเครื่องได้ แชตบนเว็บที่ไม่มีเครื่องมือในเครื่องจะเข้าถึง repo ไม่ได้
+
+ลงทะเบียน AI ภายนอกด้วย `orch worker` ตาม[คู่มือตั้งค่า](./configuration.md) แล้วลอง `orch workflow mixed --setup developer=cursor,tester=copilot,reviewer=grok --check "npm test"` และ `orch workflow mixed --start-with antigravity --dry-run`

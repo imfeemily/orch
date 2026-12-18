@@ -224,3 +224,15 @@ claude mcp remove orch
 codex mcp remove orch
 npm uninstall -g claude-codex-orch
 ```
+
+## Multi-agent workflows on main
+
+Build from source with `npm ci && npm run build && npm install -g .` after stopping the old daemon. These commands are newer than v1.1.0.
+
+```bash
+orch workflow feature --setup architecture=claude,developer=codex,tester=codex,reviewer=claude --check "npm test"
+orch workflow feature --start-with codex --dry-run
+orch workflow feature "Implement docs/design.md and cover the acceptance cases"
+```
+
+Start in any local terminal or use MCP orch_run with workflow and startWith. [Register external CLIs](docs/guide/configuration.md#workflow-workers) for Copilot, Cursor, Antigravity and Grok. [Review and ship a tested branch](docs/guide/usage.md#choose-a-worker-for-each-step) · [คู่มือภาษาไทย](docs/th/guide/usage.md)

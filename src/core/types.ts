@@ -78,6 +78,8 @@ export type Capability = "image";
 export interface RoleConfig {
   /** the instructions that define the role */
   prompt: string;
+  /** Explicit workflow assignment. */
+  strictAgent?: boolean;
   /** pin the role to an agent; otherwise normal routing applies */
   agent?: AgentName;
   model?: string;

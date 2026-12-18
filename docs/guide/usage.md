@@ -176,3 +176,30 @@ orch run --team standard --dry-run "Fix the checkout total"
 For plain CLI or MCP requests, explicit English and Thai artwork instructions can activate the designer even when automatic roles are disabled by default. An image-only request uses one designer call. A mixed task prioritizes the designer under the role cap and passes generated paths to the next step. Files go under `.orch/runs/<runId>/assets/designer/`. Use `--require-codex` to stop a mixed run if image generation is unavailable at planning time.
 
 Detection uses keywords. Use `--role designer` for ambiguous requests, `--no-auto` to use ordinary routing, or `--only` to pin a provider. Explicit roles and teams take precedence. The designer has workspace write access, so review the diff after a run.
+
+## Choose a worker for each step
+
+From the checkout root, use a design already in the project. Replace the example checks with real project commands. This example uses the built-in Claude and Codex integrations.
+
+```bash
+git switch -c feature/cart
+orch workflow cart --setup architecture=claude,developer=codex,tester=codex,reviewer=claude --check "npm run build" --check "npm test"
+orch workflow cart --dry-run
+orch workflow cart --start-with codex "Implement docs/cart.md and test empty, invalid and successful purchases"
+git status --short
+git add -- src/cart.ts test/cart.test.ts
+git diff --cached
+orch workflow cart --ship feature/cart "feat: implement cart" --push
+```
+
+Adjust the paths after reviewing the changes. Ship is a separate local action. It reruns the saved checks on the current checkout even if no AI ran. It requires staged changes and no unstaged or untracked files. It rejects main, master, detached HEAD, a branch mismatch and changes during checks. Omit `--push` for a local commit. Push targets the same branch on origin without force. A push failure leaves the local commit intact. Run only in a trusted checkout with no concurrent writers. Review scripts and permissions since workers and hooks can run their own Git commands.
+
+Switch only step one with `--start-with`. Use `--` before a task starting with flags. From any local terminal, including an AI editor, run the same CLI. From a local stdio MCP client, configure `orch-mcp` and call `orch_run` with the following arguments. Change dryRun to false to execute.
+
+```json
+{"workflow":"cart","startWith":"cursor","cwd":"/absolute/project","prompt":"Implement docs/cart.md and add tests","dryRun":true}
+```
+
+Use `orch mcp-config vscode` for VS Code Copilot, `orch mcp-config copilot` for Copilot CLI, `orch mcp-config cursor` or `orch mcp-config antigravity` to preview local settings. Check the path for your version before adding `--write`. Use `claude mcp add orch -- orch-mcp` or `codex mcp add orch -- orch-mcp`. For Grok use a local client with terminal or stdio MCP access. A hosted chat without local tools cannot access this checkout.
+
+Register external workers once with `orch worker` as described in [configuration](./configuration.md). Then try `orch workflow mixed --setup developer=cursor,tester=copilot,reviewer=grok --check "npm test"` and `orch workflow mixed --start-with antigravity --dry-run`.

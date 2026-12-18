@@ -158,6 +158,10 @@ export async function startDaemon(opts: DaemonOptions): Promise<{ close(): Promi
         send({ type: "error", message: "only cannot be combined with roles, auto, dry-run or the team flags" });
         return;
       }
+      if (req.startWith !== undefined && !req.workflow) {
+        send({ type: "error", message: "startWith requires workflow" });
+        return;
+      }
       const selectionPrompt = req.prompt;
       const imageRequest = req.auto !== false && !req.only && !hasSelector && !req.workflow && !req.native && !req.adaptive
         && deps.config.roles.designer?.needs.includes("image") && artworkIntent(req.prompt);
@@ -220,10 +224,10 @@ export async function startDaemon(opts: DaemonOptions): Promise<{ close(): Promi
             deps.readiness ??
             createReadinessChecker({ config: deps.config, isCooling: (a) => deps.state.isCooling(a, (deps.now ?? Date.now)()) });
           if (req.workflow) {
-            if (req.depth !== 0 || req.dryRun || hasSelector || req.only) throw new Error("Invalid workflow request");
+            if (req.depth !== 0 || (req.dryRun && req.background) || hasSelector || req.only || req.auto || req.requireCodex || req.keepGoing || req.sequential) throw new Error("Invalid workflow request");
             const { runWorkflow } = await import("./workflows.js");
             await complete(await runWorkflow(dirname(sockPath), req.workflow, { ...execution, readiness },
-              req.cwd, req.prompt, signal, text => respond({ type: "progress", text })));
+              req.cwd, req.prompt, signal, text => respond({ type: "progress", text }), req.startWith, req.dryRun));
             return;
           }
           const result = await (autoOn ? runAuto : runRoles)(

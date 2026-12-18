@@ -1,7 +1,7 @@
 import { join } from "node:path";
 
-export type McpClient = "vscode" | "cursor" | "claude-desktop";
-export const MCP_CLIENTS: McpClient[] = ["vscode", "cursor", "claude-desktop"];
+export type McpClient = "vscode" | "cursor" | "copilot" | "antigravity" | "claude-desktop";
+export const MCP_CLIENTS: McpClient[] = ["vscode", "cursor", "claude-desktop", "copilot", "antigravity"];
 
 export interface ClientContext {
   home: string;
@@ -24,6 +24,9 @@ export function clientConfig(client: McpClient, ctx: ClientContext): ClientConfi
     return { path: join(ctx.cwd, ".vscode", "mcp.json"), key: "servers", entry: { type: "stdio", command: "orch-mcp", args: [] } };
   }
   const entry = { command: "orch-mcp", args: [] };
+  if (client === "copilot") return { path: join(ctx.home, ".copilot", "mcp-config.json"), key: "mcpServers",
+    entry: { ...entry, type: "local", tools: ["orch_run"] } };
+  if (client === "antigravity") return { path: join(ctx.home, ".gemini", "antigravity", "mcp_config.json"), key: "mcpServers", entry };
   if (client === "cursor") return { path: join(ctx.home, ".cursor", "mcp.json"), key: "mcpServers", entry };
   const dir =
     ctx.platform === "darwin"

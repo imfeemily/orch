@@ -5,6 +5,7 @@ export type Request =
       type: "run";
       background?: boolean;
       workflow?: string;
+      startWith?: string;
       checkpoint?: boolean;
       adaptive?: boolean;
       native?: boolean;

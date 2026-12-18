@@ -45,3 +45,7 @@ orch status
 ถ้าคีย์ซ้ำแต่คำขอต่างกัน ให้ตรวจงานเดิมก่อนใช้คีย์ใหม่ หาก daemon กำลังปิด ให้รองานจบหรือยกเลิกงานที่เกี่ยวข้อง หากสถานะเป็น interrupted ให้ตรวจ Git และโปรเซสที่ยังค้างก่อนทำต่อ การใช้ --native ต้องมี UUID และ argument มาตรฐาน หากไม่พร้อมให้ใช้ประวัติข้อความโดยตัด --native ออก หากย้อน checkpoint ไม่ได้ให้ตรวจไฟล์และรักษางานที่แก้ภายนอกไว้ การย้ายข้อมูลต้องไม่มีงานรันและต้องสร้าง legacy-backup ใหม่ ห้ามเขียนทับข้อมูลสำรองเดิม
 
 หากพบ “unknown request type” หลังอัปเกรด ให้ปิด daemon รุ่นเก่าแล้วเปิดใหม่ด้วย Node 22.13 ขึ้นไป
+
+### เมื่อ workflow หรือการส่งงานหยุด
+
+หากพบ Unknown workflow หรือ Workflow directory is not approved ให้ตรวจ ORCH_HOME และ path จริงของ repo หากพบ Unknown workflow role ให้ตรวจชื่อ role และรูปแบบ role=worker ส่วน Cannot switch capability role ให้ใช้ AI ที่กำหนดสำหรับงานภาพ หากหา worker ไม่พบให้ตรวจ workers/NAME.json การล็อกอิน และ PATH ของ daemon รีสตาร์ต daemon หลังอัปเกรด ถ้าพบ EEXIST ให้แก้ไฟล์ worker เดิม เมื่อพบ Verification failed ลองรันคำสั่งตรวจเอง ดู git status และ git diff --cached ก่อนลอง --ship อีกครั้ง

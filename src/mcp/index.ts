@@ -3,6 +3,7 @@ import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import { worker } from "../core/workflow-config.js";
 import { z } from "zod";
 import { orchHome } from "../core/config.js";
 import { billableTokens } from "../core/usage.js";
@@ -49,6 +50,8 @@ server.tool(
   {
     background: z.boolean().optional().describe("Persist the prompt and answer locally and return a job ID."),
     requestId: z.string().optional().describe("Retry key for a background job."),
+    workflow: z.string().min(1).optional().describe("Run approved workflow by name in cwd. Use dryRun to preview."),
+    startWith: worker.optional().describe("Override the first worker of a named workflow."),
     prompt: z.string().describe("The task for the agent."),
     cwd: z.string().optional().describe("Working directory for the task. Defaults to the server's directory."),
     context: z.string().optional().describe("Name of a context preset from the config (for example lean) that trims what the agent loads."),
@@ -62,12 +65,12 @@ server.tool(
     sequential: z.boolean().optional().describe("Run one role at a time even when read-only roles could overlap."),
     only: z.enum(["claude", "codex"]).optional().describe("Use only this agent, with a model and effort chosen by the task's size (small, medium or large) and no failover to the other agent. Cannot be combined with roles, team, auto or dryRun."),
   },
-  async ({ background, requestId, prompt, cwd, context, role, roles, team, dryRun, requireCodex, keepGoing, auto, sequential, only }) => {
+  async ({ background, requestId, workflow, startWith, prompt, cwd, context, role, roles, team, dryRun, requireCodex, keepGoing, auto, sequential, only }) => {
     await connectOrStart(sock);
     const depth = Number(process.env.ORCH_DEPTH ?? 0) || 0;
     const final = await sendRequest(
       sock,
-      { type: "run", background, requestId, prompt, cwd: resolve(cwd ?? process.cwd()), depth, context, role, roles, team, dryRun, requireCodex, keepGoing, auto, sequential, only },
+      { type: "run", background, requestId, workflow, startWith, prompt, cwd: resolve(cwd ?? process.cwd()), depth, context, role, roles, team, dryRun, requireCodex, keepGoing, auto, sequential, only },
       () => {},
     );
     if (final.type === "jobs") return text(final.jobs[0].id);

@@ -181,3 +181,18 @@ Keys of `auto`: `enabled`, `maxRoles`, `keywords`.
 ## Workflow approvals
 
 The separate workflows.json file under ORCH_HOME maps names to an exact absolute `cwd`, ordered role names in `steps`, command argument arrays in `checks`, and optional `repairs` (0–3) and `maxTokens` (positive integer). See [usage](./usage.md). Keep this file outside repositories and writable only by you. Only approve trusted checks. Project files can affect command execution.
+
+### Workflow workers
+
+Use `role=worker` in steps to pin a worker without failover. Bare roles keep normal routing. Capability roles such as designer keep their configured provider. `--setup` creates a new entry in workflows.json. Edit that file to change existing entries or pass arguments containing spaces. Each --check splits on whitespace without shell expansion.
+
+Claude and Codex use existing settings. For copilot, cursor, antigravity and grok, install and authenticate your own noninteractive CLI. On Node 22.15+ with process.execve, register its executable and fixed arguments once. Examples for clients supporting these flags follow. Check your installed version's help first.
+
+```bash
+orch worker copilot copilot -p
+orch worker cursor cursor-agent --print --
+orch worker antigravity agy -p
+orch worker grok grok -p
+```
+
+Each command creates `$ORCH_HOME/workers/NAME.json`, an argv array. Edit to update. orch appends one role prompt argument. Alternatively put an executable named `orch-NAME` on the daemon PATH accepting `-- PROMPT`. Workers run in the checkout with a ten-minute timeout. Return plain text on stdout and exit zero for success. Configure permissions in the external tool. Native role flags, usage accounting and sandbox settings do not carry over. External steps stop budgeted plans with usage_unknown. Only connect trusted workers allowed to receive project data and earlier answers.

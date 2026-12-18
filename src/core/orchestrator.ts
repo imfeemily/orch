@@ -166,7 +166,7 @@ export async function runTask(deps: Deps, req: TaskRequest): Promise<TaskResult>
       ? pickRoleRoute(config, roleCfg, req.prompt, cooling)
       : pickRoute(config, req.prompt, cooling);
   if (!route) {
-    const pinnedTo = roleCfg && roleCfg.needs.length > 0 ? (roleCfg.agent ?? "codex") : undefined;
+    const pinnedTo = roleCfg && (roleCfg.strictAgent || roleCfg.needs.length > 0) ? (roleCfg.agent ?? "codex") : undefined;
     return record({
       status: "unavailable",
       agent: null,
@@ -259,7 +259,7 @@ export async function runTask(deps: Deps, req: TaskRequest): Promise<TaskResult>
     });
   }
 
-  if (roleCfg && roleCfg.needs.length > 0) {
+  if (roleCfg && (roleCfg.strictAgent || roleCfg.needs.length > 0)) {
     return record({
       status: "failed",
       agent: first,
@@ -268,7 +268,7 @@ export async function runTask(deps: Deps, req: TaskRequest): Promise<TaskResult>
       attempts: [a1.attempt],
       streamed: a1.streamed,
       message: withAuthHints(
-        `${first} ${a1.outcome}; role "${req.role}" needs ${roleCfg.needs.join(", ")} and cannot fail over`,
+        `${first} ${a1.outcome}; role "${req.role}" needs ${roleCfg.needs.join(", ") || first} and cannot fail over`,
         [a1.attempt],
       ),
     });

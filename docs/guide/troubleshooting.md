@@ -45,3 +45,7 @@ An explicit Claude JSON error now counts as failure even when the CLI exits with
 For “Request ID already used for different input”, inspect the original job before assigning a new key. For “Daemon is draining active jobs”, wait for shutdown or cancel the relevant background job. If interrupted, inspect Git and check for surviving processes before resuming. Native continuation requires a saved provider UUID and standard arguments. Omit --native to use bounded text history. If a checkpoint cannot be reversed, inspect the files manually and preserve external edits. Migration requires idle workers and a fresh legacy-backup directory. Never overwrite an earlier backup.
 
 If an upgraded client gets “unknown request type”, stop the older daemon and restart under Node 22.13+.
+
+### Workflow or delivery stopped
+
+For Unknown workflow or Workflow directory is not approved, check ORCH_HOME and the real checkout path. For Unknown workflow role, check the role and spelling of role=worker. Cannot switch capability role means to keep the assigned image worker. For a missing worker, inspect workers/NAME.json, authentication and daemon PATH. Restart the daemon after an upgrade. If setup reports EEXIST, edit the existing worker file. For Verification failed, run the checks locally. Inspect git status and git diff --cached before retrying --ship.

@@ -4,6 +4,8 @@ All notable changes are listed here. Add user-visible changes under **Unreleased
 
 ## Unreleased
 
+- Assign Claude, Codex or four external CLI workers per workflow step. Preview or switch the first worker from CLI and MCP. Verify staged changes before optional branch delivery.
+
 ## 1.1.0 (2026-12-18)
 
 - Prefer Codex for artwork, development and tests, and Claude for architecture, review and security. Detect Thai and English artwork requests and pass generated file paths to later roles.

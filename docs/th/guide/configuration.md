@@ -183,3 +183,18 @@ auto:
 ## การอนุมัติ workflow
 
 ไฟล์ workflows.json ใต้ ORCH_HOME แยกจาก config.yaml ระบุ `cwd` แบบเต็ม รายชื่อ role ตามลำดับใน `steps` และชุดคำสั่งแบบ array ใน `checks` เลือกกำหนด `repairs` (0–3) และ `maxTokens` (จำนวนเต็มบวก) ได้ ดู[วิธีใช้](./usage.md) เก็บไฟล์นี้นอกโปรเจกต์และจำกัดสิทธิ์เขียนเฉพาะตนเอง อนุมัติเฉพาะคำสั่งและโปรเจกต์ที่ไว้ใจ
+
+### เลือก AI ใน workflow
+
+เขียน `role=worker` ใน steps เพื่อล็อก AI โดยไม่สลับเมื่อเกิดข้อผิดพลาด ถ้าใช้ชื่อ role อย่างเดียวจะใช้ routing เดิม งานที่ต้องใช้ความสามารถเฉพาะเช่น designer ยังล็อกตาม config เดิม --setup สร้างรายการใหม่ใน workflows.json แก้ไฟล์นี้โดยตรงเพื่อปรับแผนเดิมหรือส่ง argument ที่มีช่องว่าง เพราะ --check แยกคำตามช่องว่างโดยไม่ผ่าน shell
+
+Claude และ Codex ใช้ config เดิม สำหรับ copilot, cursor, antigravity และ grok ให้ติดตั้งและล็อกอิน CLI ที่รันได้โดยไม่ต้องตอบโต้ก่อน บน Node 22.15+ ที่มี process.execve ลงทะเบียนคำสั่งครั้งเดียวตามตัวอย่างถ้า CLI รองรับ flags เหล่านี้ ตรวจด้วย --help ของเวอร์ชันที่ติดตั้งก่อน
+
+```bash
+orch worker copilot copilot -p
+orch worker cursor cursor-agent --print --
+orch worker antigravity agy -p
+orch worker grok grok -p
+```
+
+แต่ละคำสั่งสร้าง `$ORCH_HOME/workers/NAME.json` เป็น array ของคำสั่งและ arguments แก้ไฟล์นี้เพื่อเปลี่ยนค่า orch เติม prompt ของ role เป็น argument สุดท้าย หรือใช้ executable ชื่อ `orch-NAME` ใน PATH ของ daemon ที่รับ `-- PROMPT` ทำงานในโปรเจกต์ได้สูงสุด 10 นาที ส่งข้อความผ่าน stdout และจบด้วย exit code 0 เมื่อสำเร็จ ตั้งสิทธิ์ในเครื่องมือภายนอกเอง เพราะไม่ได้ใช้ flags, sandbox หรือระบบนับ token ของ Claude/Codex ถ้าตั้ง maxTokens แผนจะหยุดด้วย usage_unknown หลังขั้นภายนอก ใช้เฉพาะ AI ที่ได้รับอนุญาตให้เห็นข้อมูลโปรเจกต์และคำตอบก่อนหน้า

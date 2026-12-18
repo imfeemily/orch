@@ -60,7 +60,7 @@ export function pickRoleRoute(
   prompt: string,
   isCooling: (a: AgentName) => boolean,
 ): Route | null {
-  const pinned = role.needs.length > 0;
+  const pinned = role.strictAgent || role.needs.length > 0;
   const preferred: AgentName = role.agent ?? (pinned ? "codex" : (matchRule(config, prompt)?.agent ?? config.defaultAgent));
   if (!isCooling(preferred)) {
     const route: Route = { agent: preferred };

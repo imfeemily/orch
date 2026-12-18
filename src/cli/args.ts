@@ -8,10 +8,14 @@ function agentOf(v: string | undefined): AgentName {
 }
 
 export type Command =
+  | { name: "worker"; worker: string; argv: string[] }
+  | { name: "setupWorkflow"; workflow: string; steps: string[]; checks: string[][] }
+  | { name: "ship"; workflow: string; branch: string; message: string; push: boolean }
   | {
       name: "run";
       background?: boolean;
       workflow?: string;
+      startWith?: string;
       checkpoint?: boolean;
       adaptive?: boolean;
       native?: boolean;
@@ -49,9 +53,41 @@ export function parseArgs(argv: string[]): Command {
     if (!rest[0] || rest.length > 2 || (rest.length === 2 && (cmd !== "rollback" || !["--apply", "--dry-run"].includes(rest[1])))) throw new Error("Expected job ID and optional --apply");
     return { name: "rollback", id: rest[0], apply: rest[1] === "--apply" };
   }
+  if (cmd === "worker") {
+    if (!["copilot", "cursor", "antigravity", "grok"].includes(rest[0]) || !rest[1] || rest[1].startsWith("-"))
+      throw new Error("Expected orch worker copilot|cursor|antigravity|grok COMMAND [ARGS...]");
+    return { name: "worker", worker: rest[0], argv: rest.slice(1) };
+  }
   if (cmd === "workflow") {
-    if (!rest[0] || !rest.slice(1).join(" ").trim()) throw new Error("Expected workflow name and task");
-    return { name: "run", workflow: rest[0], prompt: rest.slice(1).join(" ") };
+    const [workflow, ...args] = rest;
+    if (!workflow) throw new Error("Expected workflow name and task");
+    if (args[0] === "--setup") {
+      const checks: string[][] = [];
+      for (let i = 2; i < args.length; i += 2) {
+        if (args[i] !== "--check" || !args[i+1]?.trim()) throw new Error("Expected --check 'command args'");
+        checks.push(args[i+1].trim().split(/\s+/));
+      }
+      if (!args[1] || !checks.length) throw new Error("Expected steps and --check");
+      return { name: "setupWorkflow", workflow, steps: args[1].split(","), checks };
+    }
+    if (args[0] === "--ship") {
+      const [, branch, message, flag] = args;
+      if (!branch || !message?.trim() || args.length > 4 || (flag !== undefined && flag !== "--push"))
+        throw new Error("Expected --ship BRANCH MESSAGE [--push]");
+      return { name: "ship", workflow, branch, message, push: flag === "--push" };
+    }
+    let startWith: string | undefined;
+    let dryRun = false;
+    while (args[0]?.startsWith("--")) {
+      const flag = args.shift();
+      if (flag === "--") break;
+      if (flag === "--dry-run") dryRun = true;
+      else if (flag === "--start-with" && args[0]) startWith = args.shift();
+      else throw new Error("Invalid workflow option " + flag);
+    }
+    const prompt = args.join(" ").trim();
+    if (!prompt && !dryRun) throw new Error("Expected workflow name and task");
+    return { name: "run", workflow, prompt, startWith, dryRun };
   }
   if (cmd === "migrate" && !rest.length) return { name: "migrate" };
   if (cmd === "ui" && !rest.length) return { name: "ui" };

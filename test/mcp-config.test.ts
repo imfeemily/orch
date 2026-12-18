@@ -55,3 +55,8 @@ describe("mergeClientConfig", () => {
     expect(() => mergeClientConfig("[]", vs)).toThrow(/object/);
   });
 });
+
+it("locates Copilot CLI and Antigravity MCP settings", () => {
+  expect(clientConfig("copilot", ctx).path).toBe("/home/u/.copilot/mcp-config.json");
+  expect(clientConfig("antigravity", ctx).path).toBe("/home/u/.gemini/antigravity/mcp_config.json");
+});

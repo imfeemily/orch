@@ -107,3 +107,7 @@ Structured handoff reports use bounded allowlisted string arrays with a fallback
 Abort signals remove waiting clients from the FIFO without releasing the active slot.
 
 Role routing uses built-in agent preferences merged with YAML overrides. Before adding prior session context, the daemon checks the current request for artwork intent. A standalone designer uses the single-role readiness check. Mixed selections retain the designer first under the cap and include saved asset paths in bounded handoffs.
+
+### Workflow assignments
+
+CLI and MCP send a workflow name and optional startWith. The daemon validates all assignments before execution. Explicit built-in assignments use a request-local strictAgent role copy. External workers receive a role prompt through RunFn and return plain text without native attempts or usage. Dry runs resolve assignments without calling workers or checks. Only the local CLI exposes setup and shipping. Shipping reruns checks independently of daemon jobs, compares HEAD and index trees, and pushes the exact local commit after checking its parent and tree. It has no workspace lock. Use an exclusive checkout.

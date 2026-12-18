@@ -515,3 +515,31 @@ it("keeps explicit plain and pinned calls out of automatic image selection", asy
     expect(reply).toMatchObject({result: {agent: "claude", status: "ok"}});
   }
 });
+
+it("previews and switches the first worker without changing subsequent assignments", async () => {
+  const calls: string[] = [];
+  const s = setup(async (...args) => { calls.push(args[0]); return okRun(...args); });
+  const plan = { cwd: s.dir, steps: ["developer=codex", "tester=grok"], checks: [["true"]] };
+  writeFileSync(join(s.dir, "workflows.json"), JSON.stringify({ feature: plan }));
+  closers.push((await startDaemon(s)).close);
+  const req = { type: "run" as const, workflow: "feature", startWith: "cursor", prompt: "edit", cwd: s.dir, depth: 0 };
+  expect(await sendRequest(s.sockPath, { ...req, dryRun: true }, () => {})).toMatchObject({ result: { output: expect.stringContaining("developer=cursor") } });
+  expect(calls).toEqual([]);
+  expect(await sendRequest(s.sockPath, req, () => {})).toMatchObject({ result: { status: "ok" } });
+  expect(calls).toEqual(["orch-cursor", "orch-grok"]);
+});
+
+it("fails closed on a pinned worker failure and rejects switching image roles", async () => {
+  const calls: string[] = [];
+  const s = setup(async cmd => {
+    calls.push(cmd);
+    return { exitCode: 1, stdout: "", stderr: "failed" };
+  });
+  const plan = { cwd: s.dir, steps: ["developer=claude", "tester=copilot"], checks: [["true"]] };
+  writeFileSync(join(s.dir, "workflows.json"), JSON.stringify({ feature: plan, art: { ...plan, steps: ["designer"] } }));
+  closers.push((await startDaemon(s)).close);
+  const req = { type: "run" as const, workflow: "feature", prompt: "edit", cwd: s.dir, depth: 0 };
+  expect(await sendRequest(s.sockPath, { ...req, workflow: "art", startWith: "antigravity" }, () => {})).toMatchObject({ type: "error" });
+  expect(await sendRequest(s.sockPath, req, () => {})).toMatchObject({ result: { status: "failed" } });
+  expect(calls).toEqual(["claude"]);
+});
