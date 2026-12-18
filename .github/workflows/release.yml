@@ -1,0 +1,59 @@
+name: Package release
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag (vX.Y.Z)
+        required: true
+        type: string
+permissions:
+  contents: read
+env:
+  TAG: ${{ inputs.tag }}
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check tag format
+        run: '[[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]'
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Verify and pack
+        run: |
+          test "v$(node -p 'require("./package.json").version')" = "$TAG"
+          npm ci
+          npm run build
+          npm test
+          npm pack
+          sha256sum "claude-codex-orch-${TAG#v}.tgz" > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package
+          path: |
+            claude-codex-orch-*.tgz
+            SHA256SUMS
+  publish:
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: package
+      - name: Publish verified archive to GitHub
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum -c SHA256SUMS
+          gh release create "$TAG" "claude-codex-orch-${TAG#v}.tgz" SHA256SUMS \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --title "orch ${TAG#v}" \
+            --notes "Install the compiled CLI and MCP server with Node.js 22.13 or newer. Stop the old daemon before upgrading.
+
+          npm install -g https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/claude-codex-orch-${TAG#v}.tgz"

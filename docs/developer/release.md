@@ -30,3 +30,5 @@ The package is published to npm as `claude-codex-orch`; the commands are `orch` 
 For the first release containing durable jobs, use Node 22.13+ and a disposable ORCH_HOME for validation. Stop an older daemon first. See [upgrade instructions](../guide/usage.md#upgrade-from-0-4). Check the archive and file permissions before handling existing data. Downgrades retain foreground JSON and ledger compatibility. Stop the new daemon and keep orch.db and legacy-backup private.
 
 Before tagging, verify provider-specific native resume and summary syntax against supported CLI releases in an authorized manual session. Automated tests must keep using fakes. Check availability of node:sqlite on each platform. A development branch and a package dry run do not publish a release.
+
+For a tagged release, run the Package release workflow on main with the existing tag (for example `v1.1.0`). It tests and packs that tag with read access, then publishes the archive and SHA256SUMS in a separate job. npm publication is independent.
