@@ -26,6 +26,8 @@ export interface TeamRequest extends RoleSelection {
   requireCodex?: boolean;
   keepGoing?: boolean;
   auto?: boolean;
+  /** Current turn only, excluding previous session content. */
+  selectionPrompt?: string;
   /** run one role at a time even when read-only roles could overlap */
   sequential?: boolean;
 }
@@ -310,7 +312,9 @@ export async function runRoles(deps: TeamDeps, req: TeamRequest): Promise<TaskRe
       const artifact = writeArtifact(req.cwd, runId, step.role, r.output);
       const listed = assets ? { assets: listAssets(assets.abs) } : {};
       if (r.status === "ok") {
-        handoffs.push({ role: step.role, text: extractHandoff(r.output) });
+        const paths = assets && listed.assets?.map(file => join(assets.rel, file.slice(assets.abs.length + 1)));
+        const files = paths?.length ? "Generated files: " + JSON.stringify(paths) + "\n" : "";
+        handoffs.push({ role: step.role, text: files + extractHandoff(r.output) });
         results.push({ role: step.role, agent: r.agent, status: "ok", artifact, usage: r.usage, ...listed });
       } else {
         failed = true;
@@ -350,7 +354,7 @@ export async function runAuto(deps: TeamDeps, req: TeamRequest): Promise<TaskRes
   const given = [req.role !== undefined && "--role", req.roles !== undefined && "--roles", req.team !== undefined && "--team"].filter(Boolean);
   if (given.length > 0) return rejected(`--auto cannot be combined with ${given.join(" or ")}`);
 
-  const sel = selectRoles(deps.config, req.task);
+  const sel = selectRoles(deps.config, req.selectionPrompt ?? req.task);
   const selection = { roles: sel.roles, reasons: sel.reasons, dropped: sel.dropped };
 
   if (sel.roles.length === 0) {
@@ -379,6 +383,8 @@ export async function runAuto(deps: TeamDeps, req: TeamRequest): Promise<TaskRes
     return { ...plain, selection };
   }
 
-  const result = await runRoles(deps, { ...req, auto: undefined, roles: sel.roles });
+  const singleDesigner = sel.roles.length === 1 && sel.roles[0] === "designer";
+  const result = await runRoles(deps, { ...req, auto: undefined,
+    ...(singleDesigner ? { role: "designer" } : { roles: sel.roles }) });
   return { ...result, selection };
 }

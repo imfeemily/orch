@@ -105,3 +105,5 @@ A client sends background and workflow runs as `submit` on the wire. This makes 
 Structured handoff reports use bounded allowlisted string arrays with a fallback for older text summaries. When a session UUID is available it replaces the default last-session selector for summary calls.
 
 Abort signals remove waiting clients from the FIFO without releasing the active slot.
+
+Role routing uses built-in agent preferences merged with YAML overrides. Before adding prior session context, the daemon checks the current request for artwork intent. A standalone designer uses the single-role readiness check. Mixed selections retain the designer first under the cap and include saved asset paths in bounded handoffs.

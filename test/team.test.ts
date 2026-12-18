@@ -93,7 +93,7 @@ describe("runRoles: team", () => {
     const s = setup({});
     const lines: string[] = [];
     await go(s, { roles: ["developer", "tester"] }, { onProgress: (t: string) => lines.push(t) });
-    expect(lines).toEqual(["developer: started (claude)", "developer: ok", "tester: started (claude)", "tester: ok"]);
+    expect(lines).toEqual(["developer: started (codex)", "developer: ok", "tester: started (codex)", "tester: ok"]);
     const single: string[] = [];
     await go(setup({}), { role: "reviewer" }, { onProgress: (t: string) => single.push(t) });
     expect(single).toEqual([]);
@@ -550,7 +550,7 @@ describe("runRoles: dry run and rejections", () => {
     const s = setup({}, { readiness: NOT_READY });
     const r = await go(s, { roles: ["developer", "pic", "reviewer"] }, { dryRun: true });
     expect(r.status).toBe("planned");
-    expect(r.plan!.map((p) => [p.role, p.agent])).toEqual([["developer", "claude"], ["pic", "codex"], ["reviewer", "claude"]]);
+    expect(r.plan!.map((p) => [p.role, p.agent])).toEqual([["developer", "codex"], ["pic", "codex"], ["reviewer", "claude"]]);
     expect(r.plan![1].skipReason).toContain("codex login");
     expect(r.message).toContain("2 model calls");
     expect(s.calls).toHaveLength(0);
@@ -565,4 +565,28 @@ describe("runRoles: dry run and rejections", () => {
     expect(unknown.message).toContain("standard");
     expect(s.calls).toHaveLength(0);
   });
+});
+
+it("balances the full pipeline and honors a role override", async () => {
+  const s = setup({});
+  const plan = await go(s, { team: "full", dryRun: true });
+  expect(plan.plan?.map(p => p.agent)).toEqual(["claude","codex","codex","codex","claude","claude"]);
+  s.config.roles.developer.agent = "claude";
+  expect((await go(s, { team: "standard", dryRun: true })).plan?.[0].agent).toBe("claude");
+});
+
+it("passes actual designer filenames to the implementer even if the model omitted them", async () => {
+  const s = setup({ designer: ok("done") }, { onRun(role, prompt, cwd) {
+    if (role === "designer") writeFileSync(join(cwd, assetsOf(prompt)!, "brand.png"), "image");
+  }});
+  await go(s, {roles: ["designer", "developer"]});
+  expect(s.calls[1].prompt).toContain("/assets/designer/brand.png");
+});
+
+it("selects from the latest instruction without repeating an older artwork task", async () => {
+  const s = setup({});
+  const result = await runAuto(s.deps, {
+    cwd: s.cwd, task: "Generate a logo\nfix the parser", selectionPrompt: "fix the parser", depth: 0, dryRun: true,
+  });
+  expect(result.selection?.roles).toEqual(["developer", "tester"]);
 });

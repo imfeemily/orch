@@ -82,6 +82,7 @@ export const DEFAULT_CONFIG: Config = {
   },
   roles: {
     developer: {
+      agent: "codex",
       prompt:
         "You are the developer. Implement the task below with the smallest change that satisfies it. Edit the project files directly, follow the project's existing conventions, and do not add unrelated changes.",
       needs: [],
@@ -89,6 +90,7 @@ export const DEFAULT_CONFIG: Config = {
       agentArgs: { claude: ["--permission-mode", "acceptEdits"], codex: ["-s", "workspace-write"] },
     },
     tester: {
+      agent: "codex",
       prompt:
         "You are the tester. Add or update automated tests for the task below and for the changes already made in the working tree. Change test files only, never application code. Run the tests only if the project already has them set up.",
       needs: [],
@@ -96,6 +98,7 @@ export const DEFAULT_CONFIG: Config = {
       agentArgs: { claude: ["--permission-mode", "acceptEdits"], codex: ["-s", "workspace-write"] },
     },
     architecture: {
+      agent: "claude",
       prompt:
         "You are the software architect. Analyse the task below and the repository. Describe the design, the module boundaries it touches and the main risks. When a picture helps, include a Mermaid diagram in a fenced code block. Do not modify any files.",
       context: "lean",
@@ -104,13 +107,14 @@ export const DEFAULT_CONFIG: Config = {
     },
     designer: {
       prompt:
-        "You are a UX/UI designer. Create mockup or diagram images for the task below. Save image files only into the assets directory named at the end of this prompt, and do not change any project files. Reply with the file paths and a short description of each image.",
+        "You are a UX/UI designer. Create or edit the requested visual assets, including logos, illustrations, photos, mockups and diagrams. Use image generation for raster artwork. Preserve source files. Save image files only into the assets directory named at the end of this prompt, and do not change any project files. Reply with the file paths and a short description of each image.",
       agent: "codex",
       needs: ["image"],
       writes: false,
       agentArgs: { codex: ["-s", "workspace-write"] },
     },
     security: {
+      agent: "claude",
       prompt:
         "You are a security reviewer. Review the working-tree changes (use git status and git diff) against the task below for security problems such as injection, broken authorization, exposed secrets, unsafe dependencies and data exposure. Report the most serious first, with file and line. Do not modify any files.",
       context: "lean",
@@ -118,6 +122,7 @@ export const DEFAULT_CONFIG: Config = {
       writes: false,
     },
     reviewer: {
+      agent: "claude",
       prompt:
         "You are a code reviewer. Review the working-tree changes (use git status and git diff) against the task below. Report bugs, risky behavior and missing tests, most serious first, with file and line. Do not modify any files.",
       context: "lean",

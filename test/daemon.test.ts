@@ -490,3 +490,28 @@ it("reports a queued cancellation before the running agent finishes", async () =
   await expect.poll(() => calls.length).toBe(2);
   expect(calls).toEqual(["first", "third"]);
 });
+
+it("routes plain Thai artwork to Codex and refuses to silently skip a missing image provider", async () => {
+  const calls: string[] = [];
+  const s = setup(async (...args) => { calls.push(args[0]); return okRun(...args); });
+  let ready = true;
+  const deps = { ...s.deps, readiness: async () => ({ ready, reasons: ready ? [] : ["offline"] }) };
+  closers.push((await startDaemon({ ...s, deps })).close);
+  const request = {type:"run" as const, prompt:"สร้างภาพประกอบบทความ", cwd:s.dir, depth:0};
+  await sendRequest(s.sockPath, request, () => {});
+  expect(calls).toEqual(["codex"]);
+  ready = false;
+  expect(await sendRequest(s.sockPath, { ...request, auto:true }, () => {})).toMatchObject({result:{status:"failed"}});
+  expect(calls).toHaveLength(1);
+});
+
+it("keeps explicit plain and pinned calls out of automatic image selection", async () => {
+  const s = setup(okRun);
+  closers.push((await startDaemon(s)).close);
+  for (const options of [{auto: false}, {only: "claude" as const}]) {
+    const reply = await sendRequest(s.sockPath, {
+      type: "run", prompt: "draw an icon", cwd: s.dir, depth: 0, ...options,
+    }, () => {});
+    expect(reply).toMatchObject({result: {agent: "claude", status: "ok"}});
+  }
+});

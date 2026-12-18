@@ -8,6 +8,21 @@ role เป็น opt-in `orch run "..."` ที่ไม่มี flag ขอ�
 role ในตัวหกตัว: `architecture`, `designer`, `developer`, `tester`, `reviewer`, `security` ทีม: `quick` (`developer`), `standard` (`developer`, `tester`, `reviewer`) และ `full` (ครบทั้งหก) มีการเลือก role อัตโนมัติ (`--auto`) และ role สร้างภาพบน Codex แล้ว role อ่านอย่างเดียวที่อยู่ติดกันรันขนานกันได้ (ดูด้านล่าง) และคุณกำหนด role กับทีมของตัวเองใน config ได้
 :::
 
+## แบ่งงานระหว่าง Claude และ Codex
+
+Codex รับหน้าที่สร้างและแก้ภาพ เขียนโค้ด และเขียนเทสต์ ส่วน Claude วางสถาปัตยกรรม รีวิวการเปลี่ยนแปลง และตรวจความปลอดภัย ทีม `standard` จึงใช้ Codex → Codex → Claude ปรับเอเจนต์แต่ละบทบาทได้ด้วย `roles.<ชื่อ>.agent` บทบาททั่วไปสลับเอเจนต์ได้ ส่วน `designer` ที่มากับระบบต้องใช้ Codex ที่เปิดสร้างภาพไว้
+
+```bash
+orch explain "ทำโลโก้แล้วใส่ในหน้าเว็บ"
+orch run --role designer "สร้างโลโก้ร้านกาแฟพื้นหลังโปร่งใส"
+orch run --auto --require-codex "ทำโลโก้แล้วใส่ในหน้าเว็บ"
+orch run --team standard --dry-run "แก้ยอดรวมตอนชำระเงิน"
+```
+
+คำสั่ง CLI หรือ MCP ปกติที่ขอสร้างหรือแก้รูปชัดเจนทั้งภาษาไทยและอังกฤษจะเลือก designer ได้แม้ไม่ได้เปิด auto งานภาพอย่างเดียวเรียก designer ครั้งเดียว งานผสมจะกันที่ให้ designer ก่อนเมื่อจำกัดจำนวน role แล้วส่งตำแหน่งไฟล์ที่สร้างจริงให้ขั้นถัดไป รูปอยู่ใน `.orch/runs/<runId>/assets/designer/` ใช้ `--require-codex` เพื่อหยุดงานผสมหากตรวจพบว่าทำภาพไม่ได้ตอนวางแผน
+
+ระบบเลือกจากคำสำคัญ หากคำสั่งกำกวมให้ระบุ `--role designer` ใช้ `--no-auto` เพื่อให้เลือกตามกฎปกติ หรือ `--only` เพื่อระบุเอเจนต์ การเลือก role หรือทีมเองมีผลก่อนเสมอ designer มีสิทธิ์เขียนไฟล์ในโปรเจกต์ จึงควรตรวจ diff หลังรัน
+
 ## วิธีรัน
 
 ```bash
@@ -96,7 +111,7 @@ diagram แบบข้อความไม่ต้องใช้ Codex: role
 `orch run --auto "..."` เลือก role ให้ด้วยกฎคำสำคัญธรรมดา ไม่เรียก model จึงไม่เสียโทเค่นในการเลือก เปิดใช้กับทุกการรันด้วย `auto.enabled: true` ใน config และใช้ `--no-auto` เพื่อข้ามในรันเดียว
 
 - **คำถามหรือการอธิบาย** จะไม่เลือก role ใดเลย และรันเป็นการเรียกครั้งเดียว ซึ่งถูกที่สุด หมายถึง prompt ที่ลงท้ายด้วยเครื่องหมายคำถาม ขึ้นต้นด้วยคำถาม (explain, what, how is, can, should, ...) โดยไม่มีคำกริยาที่ขอให้เปลี่ยน หรือมีคำถามภาษาไทย (อธิบาย, ทำไม, อย่างไร, ไหม, ...) โดยไม่มีคำที่ขอให้เปลี่ยนแปลง (เพิ่ม, แก้, สร้าง, ...) คำขอสุภาพให้เปลี่ยนบางอย่าง ("can you add...", "please fix...") นับเป็นการเปลี่ยนแปลง
-- งานอื่นเลือก `developer` เสมอ บวก: `tester` เมื่อมี test, bug, fix, regression, feature, implement; `reviewer` เมื่อมี refactor, migrate, implement, feature หรือ prompt ยาว; `security` เมื่อมี auth, login, token, password, secret, crypto, sql, upload, permission, payment; `architecture` เมื่อมี architecture, "design the", module, boundary, "api design", migrate; `designer` เมื่อมี ui, ux, screen, layout, mockup, wireframe, diagram, image, logo จับคู่ทั้งคำ ไม่สนตัวพิมพ์ และรับคำลงท้ายทั่วไป (tests, fixing, migrated, boundaries) คำที่ขึ้นต้นหรือลงท้ายด้วยสัญลักษณ์ (`.env`, `c++`) จับคู่ได้ และคำอังกฤษที่ติดกับข้อความไทยก็นับ เมื่อคำถามไม่เลือก role ใดเลย flag ที่ใช้กับ role เท่านั้น (`--require-codex`, `--keep-going`, `--sequential`) จะถูกละเว้นและเหตุผลของการเลือกจะบอกไว้ เพิ่มคำของคุณเองใน `auto.keywords` role ที่คุณสร้างเองก็ใส่คำได้ที่นั่นและจะถูกเลือกเป็นลำดับสุดท้าย
+- งานแก้ไขที่ไม่ใช่งานภาพเลือก `developer` เสมอ บวก: `tester` เมื่อมี test, bug, fix, regression, feature, implement; `reviewer` เมื่อมี refactor, migrate, implement, feature หรือ prompt ยาว; `security` เมื่อมี auth, login, token, password, secret, crypto, sql, upload, permission, payment; `architecture` เมื่อมี architecture, "design the", module, boundary, "api design", migrate; `designer` เมื่อมี ui, ux, screen, layout, mockup, wireframe, diagram, logo จับคู่ทั้งคำ ไม่สนตัวพิมพ์ และรับคำลงท้ายทั่วไป (tests, fixing, migrated, boundaries) คำที่ขึ้นต้นหรือลงท้ายด้วยสัญลักษณ์ (`.env`, `c++`) จับคู่ได้ และคำอังกฤษที่ติดกับข้อความไทยก็นับ เมื่อคำถามไม่เลือก role ใดเลย flag ที่ใช้กับ role เท่านั้น (`--require-codex`, `--keep-going`, `--sequential`) จะถูกละเว้นและเหตุผลของการเลือกจะบอกไว้ เพิ่มคำของคุณเองใน `auto.keywords` role ที่คุณสร้างเองก็ใส่คำได้ที่นั่นและจะถูกเลือกเป็นลำดับสุดท้าย
 - รันไม่เกิน `auto.maxRoles` role (ค่าเริ่มต้น 3) ถ้าตรงมากกว่านั้นจะเก็บตามลำดับ `developer`, `security`, `tester`, `reviewer`, `architecture`, `designer` และแสดงตัวที่ถูกตัด role ที่เลือกรันตามลำดับมาตรฐาน
 - `--auto` ใช้ร่วมกับ `--role`, `--roles` หรือ `--team` ไม่ได้ (error) เมื่อ `auto.enabled: true` การระบุ `--role`, `--roles` หรือ `--team` เองจะชนะในรันนั้น และ `--no-auto` ปิด auto ในรันนั้น
 

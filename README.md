@@ -59,6 +59,12 @@ orch usage --since 7d --by role
 
 [Roles and teams](docs/guide/roles.md) · [Full command guide](docs/guide/usage.md)
 
+## Artwork and role defaults on main
+
+Codex handles images, implementation and tests. Claude handles architecture, code review and security. For artwork alone, try `orch run --role designer "สร้างภาพประกอบสำหรับร้านกาแฟ"`. For a mixed task, preview `orch explain "Create a logo and add it to the header"`, then use `orch run --auto --require-codex` with the same prompt. [Role defaults and overrides](docs/guide/roles.md)
+
+These defaults are newer than the v1.0.0 tag. To try them, use the install steps above with `--branch main` and restart the daemon.
+
 ## Connect Claude Code or Codex
 
 Run the command for your client from the project directory. Make sure the client can find `orch-mcp` on its PATH.

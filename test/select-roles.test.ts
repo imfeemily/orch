@@ -114,3 +114,17 @@ describe("selectRoles", () => {
     }
   });
 });
+
+it.each(["สร้างรูปแมว", "สร้างภาพสำหรับหน้าเว็บ", "Create an image for a landing page", "วาดรูปแบบการ์ตูน", "ช่วยทำโลโก้ร้านกาแฟให้หน่อย", "ลบพื้นหลังภาพนี้", "Generate a hero illustration", "Can you draw an icon?", "Edit this photo"])("uses only designer for %s", task => {
+  expect(selectRoles(cfg(), task).roles).toEqual(["designer"]);
+});
+it("keeps image production before implementation when capped", () => {
+  expect(selectRoles(cfg({ maxRoles: 2 }), "Create a logo and implement a login page").roles).toEqual(["designer","developer"]);
+});
+it.each(["fix image upload tests", "แก้บั๊กอัปโหลดรูปภาพ", "create an image upload API", "update the Docker image", "explain the logo", "fix login without generating images", "fix CSS without a logo", "สร้างระบบอัปโหลดภาพ", "ทำไมถึงสร้างรูปไม่ได้"])("avoids image generation for %s", task => {
+  expect(selectRoles(cfg(), task).roles).not.toContain("designer");
+});
+
+it.each(["สร้างภาพแล้วนำไปใช้ในหน้าเว็บ", "Draw a logo and add it to the header"])("includes an implementer for %s", task => {
+  expect(selectRoles(cfg(), task).roles).toEqual(["designer", "developer"]);
+});

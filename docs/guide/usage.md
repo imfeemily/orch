@@ -161,3 +161,18 @@ Expand a job ID in the monitor to follow attempts, duration and reported tokens.
 After a plain failure, orch requests a bounded report covering completed work, pending items, constraints, decisions, failed approaches, tests and next action. It targets the returned provider session UUID with the standard summary templates when available. Treat the report as unverified.
 
 Queued clients can cancel immediately while another job owns the checkout. The next waiting client still waits for that owner.
+
+## Who handles each task
+
+The built-in roles divide work by responsibility. Codex creates and edits images, implements changes and writes tests. Claude plans architecture, reviews the diff and checks security. The `standard` team uses Codex → Codex → Claude. Override a preference with `roles.<name>.agent`. Ordinary roles can fail over. The built-in `designer` requires Codex image generation.
+
+```bash
+orch explain "Create a logo and add it to the header"
+orch run --role designer "Create a transparent logo for a coffee shop"
+orch run --auto --require-codex "Create a logo and add it to the header"
+orch run --team standard --dry-run "Fix the checkout total"
+```
+
+For plain CLI or MCP requests, explicit English and Thai artwork instructions can activate the designer even when automatic roles are disabled by default. An image-only request uses one designer call. A mixed task prioritizes the designer under the role cap and passes generated paths to the next step. Files go under `.orch/runs/<runId>/assets/designer/`. Use `--require-codex` to stop a mixed run if image generation is unavailable at planning time.
+
+Detection uses keywords. Use `--role designer` for ambiguous requests, `--no-auto` to use ordinary routing, or `--only` to pin a provider. Explicit roles and teams take precedence. The designer has workspace write access, so review the diff after a run.

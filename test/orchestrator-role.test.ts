@@ -30,7 +30,7 @@ const go = (s: ReturnType<typeof setup>, role?: string, runId?: string) =>
 
 describe("runTask with a role", () => {
   it("applies the role's agent args before --", async () => {
-    const s = setup({ claude: OK, codex: OK });
+    const s = setup({ claude: OK, codex: OK }, c => { c.roles.developer.agent = "claude"; });
     await go(s, "developer");
     const args = s.calls[0].args;
     expect(s.calls[0].command).toBe("claude");
@@ -49,7 +49,7 @@ describe("runTask with a role", () => {
   });
 
   it("gives the other agent its own role args after a failover", async () => {
-    const s = setup({ claude: FAIL, codex: OK });
+    const s = setup({ claude: FAIL, codex: OK }, c => { c.roles.developer.agent = "claude"; });
     const r = await go(s, "developer");
     expect(r.failedOver).toBe(true);
     expect(s.calls[1].command).toBe("codex");
@@ -152,4 +152,14 @@ describe("runTask with only", () => {
     const r = await runTask(s.deps, { prompt: "x", cwd: s.cwd, depth: 0, only: "claude", role: "reviewer" });
     expect(r.status).toBe("rejected");
   });
+});
+
+it("falls back from Codex development to Claude with Claude permissions", async () => {
+  const s = setup({ claude: OK, codex: FAIL });
+  const result = await go(s, "developer");
+  expect(result.failedOver).toBe(true);
+  expect(s.calls.map(call => call.command)).toEqual(["codex", "claude"]);
+  expect(s.calls[0].args).toContain("workspace-write");
+  expect(s.calls[1].args).toContain("acceptEdits");
+  expect(s.calls[1].args).not.toContain("workspace-write");
 });

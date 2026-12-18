@@ -8,6 +8,21 @@ Roles are opt-in. `orch run "..."` without a role flag behaves exactly as before
 Six built-in roles: `architecture`, `designer`, `developer`, `tester`, `reviewer`, `security`. Teams: `quick` (`developer`), `standard` (`developer`, `tester`, `reviewer`) and `full` (all six). Automatic role selection (`--auto`) and image roles on Codex are included. Adjacent read-only roles run in parallel (see below). You can define your own roles and teams in the config.
 :::
 
+## Who handles each task
+
+The built-in roles divide work by responsibility. Codex creates and edits images, implements changes and writes tests. Claude plans architecture, reviews the diff and checks security. The `standard` team uses Codex → Codex → Claude. Override a preference with `roles.<name>.agent`. Ordinary roles can fail over. The built-in `designer` requires Codex image generation.
+
+```bash
+orch explain "Create a logo and add it to the header"
+orch run --role designer "Create a transparent logo for a coffee shop"
+orch run --auto --require-codex "Create a logo and add it to the header"
+orch run --team standard --dry-run "Fix the checkout total"
+```
+
+For plain CLI or MCP requests, explicit English and Thai artwork instructions can activate the designer even when automatic roles are disabled by default. An image-only request uses one designer call. A mixed task prioritizes the designer under the role cap and passes generated paths to the next step. Files go under `.orch/runs/<runId>/assets/designer/`. Use `--require-codex` to stop a mixed run if image generation is unavailable at planning time.
+
+Detection uses keywords. Use `--role designer` for ambiguous requests, `--no-auto` to use ordinary routing, or `--only` to pin a provider. Explicit roles and teams take precedence. The designer has workspace write access, so review the diff after a run.
+
 ## Ways to run
 
 ```bash
@@ -96,7 +111,7 @@ Text diagrams do not need Codex: the `architecture` role writes Mermaid in a fen
 `orch run --auto "..."` picks the roles for you with plain keyword rules; it never calls a model, so choosing costs nothing. Turn it on for every run with `auto.enabled: true` in the config, and use `--no-auto` to skip it for one run.
 
 - A **question or explanation** selects **no roles** and runs as one plain call, the cheapest path. That means a prompt ending in a question mark, one that starts with a question word (explain, what, how is, can, should, ...) and has no change verb, or one with a Thai question marker (อธิบาย, ทำไม, อย่างไร, ไหม, ...) and no Thai change word (เพิ่ม, แก้, สร้าง, ...). A polite request to change something ("can you add...", "please fix...") counts as a change.
-- Any other task selects `developer`, plus: `tester` for test, bug, fix, regression, feature, implement; `reviewer` for refactor, migrate, implement, feature, or a long prompt; `security` for auth, login, token, password, secret, crypto, sql, upload, permission, payment; `architecture` for architecture, "design the", module, boundary, "api design", migrate; `designer` for ui, ux, screen, layout, mockup, wireframe, diagram, image, logo. Words match whole words, ignoring case, with common endings (tests, fixing, migrated, boundaries). Words that start or end with a symbol (`.env`, `c++`) match too, and an English word right next to Thai text still counts. When a question selects no roles, flags that only apply to roles (`--require-codex`, `--keep-going`, `--sequential`) are ignored and the selection reasons say so. Add your own words under `auto.keywords`; a role you defined yourself can have words there too and is selected last.
+- Other non-artwork changes select `developer`, plus: `tester` for test, bug, fix, regression, feature, implement; `reviewer` for refactor, migrate, implement, feature, or a long prompt; `security` for auth, login, token, password, secret, crypto, sql, upload, permission, payment; `architecture` for architecture, "design the", module, boundary, "api design", migrate; `designer` for ui, ux, screen, layout, mockup, wireframe, diagram, logo. Words match whole words, ignoring case, with common endings (tests, fixing, migrated, boundaries). Words that start or end with a symbol (`.env`, `c++`) match too, and an English word right next to Thai text still counts. When a question selects no roles, flags that only apply to roles (`--require-codex`, `--keep-going`, `--sequential`) are ignored and the selection reasons say so. Add your own words under `auto.keywords`; a role you defined yourself can have words there too and is selected last.
 - At most `auto.maxRoles` roles run (default 3). When more match, `developer`, `security`, `tester`, `reviewer`, `architecture`, `designer` are kept in that priority, and the ones cut are listed. Selected roles run in the canonical order.
 - `--auto` cannot be combined with `--role`, `--roles` or `--team` (an error). With `auto.enabled: true`, an explicit `--role`, `--roles` or `--team` wins for that run, and `--no-auto` turns auto off for it.
 

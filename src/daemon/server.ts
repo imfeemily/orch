@@ -1,3 +1,4 @@
+import { artworkIntent } from "../core/select-roles.js";
 import { baseline, seal, rollback } from "./checkpoint.js";
 import { Jobs } from "./jobs.js";
 import { WorkspaceQueue } from "./workspace-queue.js";
@@ -157,7 +158,11 @@ export async function startDaemon(opts: DaemonOptions): Promise<{ close(): Promi
         send({ type: "error", message: "only cannot be combined with roles, auto, dry-run or the team flags" });
         return;
       }
-      const autoOn = req.only === undefined && (req.auto === true || (req.auto !== false && deps.config.auto.enabled && !hasSelector));
+      const selectionPrompt = req.prompt;
+      const imageRequest = req.auto !== false && !req.only && !hasSelector && !req.workflow && !req.native && !req.adaptive
+        && deps.config.roles.designer?.needs.includes("image") && artworkIntent(req.prompt);
+      const autoOn = !!imageRequest || (req.only === undefined &&
+        (req.auto === true || (req.auto !== false && deps.config.auto.enabled && !hasSelector)));
       const wantsRoles = hasSelector || req.dryRun === true || req.requireCodex === true || req.keepGoing === true || req.sequential === true;
       if (req.native && (!req.parent || !req.background || wantsRoles || req.only || autoOn || req.workflow || req.adaptive)) {
         throw new Error("Native continuation requires a plain parent turn; use --no-auto");
@@ -225,6 +230,7 @@ export async function startDaemon(opts: DaemonOptions): Promise<{ close(): Promi
             { ...execution, readiness },
             {
               task: req.prompt,
+              selectionPrompt,
               cwd: req.cwd,
               depth: Number(req.depth) || 0,
               context: typeof req.context === "string" ? req.context : undefined,

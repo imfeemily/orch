@@ -32,7 +32,7 @@ const DEFAULT_KEYWORDS: Record<string, string[]> = {
   reviewer: ["refactor", "migrate", "implement", "feature"],
   security: ["auth", "login", "token", "password", "secret", "crypto", "sql", "upload", "permission", "payment"],
   architecture: ["architecture", "design the", "module", "boundary", "api design", "migrate"],
-  designer: ["ui", "ux", "screen", "layout", "mockup", "wireframe", "diagram", "image", "logo"],
+  designer: ["ui", "ux", "screen", "layout", "mockup", "wireframe", "diagram", "logo"],
 };
 
 /** When the cap cuts roles, keep these first. */
@@ -52,9 +52,27 @@ export function hasWord(text: string, word: string): boolean {
   return new RegExp(`(?<![A-Za-z0-9_])${pattern}(?![A-Za-z0-9_])`, "i").test(text);
 }
 
+const NO_ART = /\b(?:without|avoid|do not|don't|no)\b.{0,30}\b(?:images?|logos?|photos?|icons?|artwork|illustrations?)\b|(?:ไม่ต้อง|ห้าม|อย่า).{0,18}(?:รูป|ภาพ|โลโก้|ไอคอน)/i;
+const IMAGE_CODE = /\b(?:docker|container|disk|machine) images?\b|\bimages? (?:upload|loader|cache|processing|api|component|pipeline|gallery)\b|(?:อัปโหลด|อัพโหลด|จัดการ)(?:รูป|ภาพ)|(?<!วาด)รูปแบบ/i;
+const ART_EN = /\b(?:draw|redraw|generate|make|create|design|illustrate|paint|edit|retouch|crop|resize|render)\b.{0,64}\b(?:images?|logos?|icons?|illustrations?|photos?|pictures?|banners?|posters?|infographics?|mockups?|wireframes?|thumbnails?|avatars?|artwork|sprites?|wallpapers?)\b/i;
+const ART_TH = /(?:สร้าง|วาด|ออกแบบ|ทำ(?!ไม)|เจน|แต่ง|แก้(?:ไข)?|ปรับ|ตัดต่อ|รีทัช|เปลี่ยน).{0,16}(?:รูป|ภาพ|โลโก้|ไอคอน|แบนเนอร์|โปสเตอร์|อินโฟกราฟิก|ปกหนังสือ|logo|banner)/i;
+const REMOVE_BG = /ลบพื้นหลัง|ตัดพื้นหลัง|remove (?:the )?background (?:of|from) (?:this |the )?(?:photo|image)/i;
+const INTEGRATION = /\b(?:implement|integrate|embed|code|html|css|react|tests?|api|(?:add|put|use|place) (?:it|them|the (?:logo|image)) (?:in|on|to)|(?:build|create|update|edit) (?:a |the )?(?:website|landing page|login page|component))\b|(?:เขียนโค้ด|ทำเว็บ|สร้างเว็บ|ลงเว็บ|ใส่ใน|นำไปใช้ใน|เขียนเทสต์|แก้โค้ด|(?:สร้าง|แก้|ปรับ|พัฒนา)หน้าเว็บ)/i;
+
+/** Explicit artwork requests outrank generic keyword matches, even in polite questions. */
+export function artworkIntent(prompt: string): "art" | "mixed" | undefined {
+  const p = prompt.trim();
+  if (IMAGE_CODE.test(p) || NO_ART.test(p)) return;
+  if (/^(?:how|what|why|explain|describe)\b|^(?:ทำไม|อธิบาย|วิธี)/i.test(p)) return;
+  if (!ART_EN.test(p) && !ART_TH.test(p) && !REMOVE_BG.test(p)) return;
+  return INTEGRATION.test(p) ? "mixed" : "art";
+}
+
 /** Picks roles from the prompt with plain keyword rules; never calls a model. */
 export function selectRoles(config: Config, prompt: string): Selection {
-  if (isQuestion(prompt)) {
+  const art = config.roles.designer?.needs.includes("image") && artworkIntent(prompt);
+  if (art === "art") return { roles: ["designer"], reasons: ["designer: image creation or editing on Codex"], dropped: [] };
+  if (!art && isQuestion(prompt)) {
     return { roles: [], reasons: ["question or explanation with no change intent: no roles, run as a plain call"], dropped: [] };
   }
 
@@ -63,7 +81,7 @@ export function selectRoles(config: Config, prompt: string): Selection {
   if (exists("developer")) picked.set("developer", "developer: every change task");
 
   for (const [role, defaults] of Object.entries(DEFAULT_KEYWORDS)) {
-    if (!exists(role)) continue;
+    if (!exists(role) || (role === "designer" && NO_ART.test(prompt))) continue;
     const words = [...defaults, ...(config.auto.keywords?.[role] ?? [])];
     const hit = words.find((w) => hasWord(prompt, w));
     if (hit) picked.set(role, `${role}: matched "${hit}"`);
@@ -78,7 +96,9 @@ export function selectRoles(config: Config, prompt: string): Selection {
   }
 
   const rank = (list: string[], r: string) => (list.includes(r) ? list.indexOf(r) : list.length);
-  const byPriority = [...picked.keys()].sort((a, b) => rank(PRIORITY, a) - rank(PRIORITY, b));
+  if (art) picked.set("designer", "designer: requested visual assets before implementation");
+  const priority = art ? ["designer", ...PRIORITY.filter(role => role !== "designer")] : PRIORITY;
+  const byPriority = [...picked.keys()].sort((a, b) => rank(priority, a) - rank(priority, b));
   const kept = byPriority.slice(0, config.auto.maxRoles);
   const dropped = byPriority.slice(config.auto.maxRoles);
   const roles = kept.sort((a, b) => rank(CANONICAL_ORDER, a) - rank(CANONICAL_ORDER, b));
