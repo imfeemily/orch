@@ -130,7 +130,21 @@ The optional token threshold stops subsequent roles based on reported usage. It 
 
 ## Job monitor
 
-`orch ui` prints a private loopback URL for a read-only view of the latest 100 background jobs. Search by agent or job ID and filter by status. Ctrl+C stops the monitor. Keep the URL private.
+From your project directory, start a background review and print its ID. This calls a real agent and can use tokens. If you already have background jobs, run just `orch ui`.
+
+```bash
+JOB_ID=$(orch run --background --role reviewer "Review the checkout flow for duplicate orders")
+echo "$JOB_ID"
+orch ui
+```
+
+Open the private URL printed by `orch ui` on the same machine. The read-only dashboard refreshes every three seconds and shows up to 100 recent background jobs.
+
+![orch ui with a completed job expanded to show Claude hitting a limit and Codex finishing the review](/img/orch-ui.png)
+
+*Example with simulated data.* Search for `c1567465` in the example above or paste your own job ID. Select **completed** under **All statuses**, then expand the **Job ID**. Claude reported `limited` after 2.2 seconds. Codex finished with `ok` after 18.4 seconds and reported 2,150 tokens. The job succeeded even though the first attempt did not.
+
+Press Ctrl+C to stop the monitor. The job keeps running. In the same shell, use `orch attach "$JOB_ID"` to follow the job and see the final answer, or `orch logs "$JOB_ID"` to inspect the saved record.
 
 ## Adaptive routing
 

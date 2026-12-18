@@ -105,7 +105,24 @@ orch attach "$JOB_ID"
 - **Continue.** From the same directory, run `orch continue "$JOB_ID" "Add regression tests"`. This creates a new background job with excerpts from up to four prior turns. Reapply any role or provider options. Use `--native` with standard provider arguments to reuse a recorded session UUID when the same provider is selected.
 - **Cancel.** Run `orch cancel "$JOB_ID"`. A queued job leaves the queue immediately. Closing `orch attach` only stops monitoring.
 - **Recover.** A crash leaves unfinished jobs marked `interrupted` when the database reopens. Check for surviving processes and inspect Git before using `orch resume "$JOB_ID"`. Work is never replayed automatically.
-- **Monitor.** Run `orch ui` and open the private loopback URL it prints. Search the latest 100 background jobs, filter by status and expand a job ID for attempt durations and reported tokens. Ctrl+C stops the monitor.
+
+## Monitor jobs with `orch ui`
+
+From your project directory, start a background review and print its ID. This calls a real agent and can use tokens. If you already have background jobs, run just `orch ui`.
+
+```bash
+JOB_ID=$(orch run --background --role reviewer "Review the checkout flow for duplicate orders")
+echo "$JOB_ID"
+orch ui
+```
+
+Open the private URL printed by `orch ui` on the same machine. The read-only dashboard refreshes every three seconds and shows up to 100 recent background jobs.
+
+![orch ui with a completed job expanded to show Claude hitting a limit and Codex finishing the review](https://raw.githubusercontent.com/imfeemily/orch/main/docs/public/img/orch-ui.png)
+
+*Example with simulated data.* Search for `c1567465` in the example above or paste your own job ID. Select **completed** under **All statuses**, then expand the **Job ID**. Claude reported `limited` after 2.2 seconds. Codex finished with `ok` after 18.4 seconds and reported 2,150 tokens. The job succeeded even though the first attempt did not.
+
+Press Ctrl+C to stop the monitor. The job keeps running. In the same shell, use `orch attach "$JOB_ID"` to follow the job and see the final answer, or `orch logs "$JOB_ID"` to inspect the saved record.
 
 ## Guarded rollback
 
